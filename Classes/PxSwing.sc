@@ -40,6 +40,7 @@
     ^Prout({ |inval|
       var appendEvent, elapsed = 0, queue = List.new, scheduledElapsed = 0, source = pbindef.asStream;
       var cloneStream, sourceEnded = false, swingStream;
+      var voiceKeys = #[amp, chan, ctranspose, degree, detune, freq, gtranspose, harmonic, instrument, lag, midinote, mtranspose, note, octave, pan, root, sustain, timingOffset, vel];
 
       if (cloneBeatOffset.isKindOf(Pattern))
       { cloneStream = cloneBeatOffset.asStream };
@@ -48,7 +49,7 @@
       { swingStream = swing.asStream };
 
       appendEvent = { |input|
-        var amp, channelCount = 1, cloneOffset = 0, cloneStart, currentOffset = 0,
+        var channelCount = 1, cloneOffset = 0, cloneStart, currentOffset = 0,
         delayedFrom, delta, dur, event = source.next(input), lag, nextElapsed, 
         nextPeriods, offsets, onsets, periods, selectedCloneCount = cloneCount, 
         start = scheduledElapsed, timingOffset;
@@ -84,18 +85,15 @@
           if (delta.isNumber)
           { scheduledElapsed = scheduledElapsed + delta };
 
-          amp = event[\amp];
           lag = event[\lag] ?? 0;
           timingOffset = event[\timingOffset] ?? 0;
 
-          if (amp.isArray)
-          { channelCount = channelCount.max(amp.size) };
+          voiceKeys.do { |key|
+            var value = event[key];
 
-          if (lag.isArray)
-          { channelCount = channelCount.max(lag.size) };
-
-          if (timingOffset.isArray)
-          { channelCount = channelCount.max(timingOffset.size) };
+            if (value.isArray)
+            { channelCount = channelCount.max(value.size) };
+          };
 
           if (cloneEnabled and: { this.prSwingEventAudible(event) }) {
             if (cloneStream.notNil)
@@ -113,6 +111,15 @@
 
             if (cloneOffset.isNumber and: { cloneOffset > 0 } and: { selectedCloneCount > 1 }) {
               cloneStart = channelCount;
+              voiceKeys.do { |key|
+                var value = event[key];
+
+                if (value.isArray)
+                { event[key] = value.wrapExtend(channelCount) };
+              };
+
+              lag = event[\lag] ?? 0;
+              timingOffset = event[\timingOffset] ?? 0;
               offsets = Array.fill(channelCount, { |index|
                 var value = timingOffset;
 
@@ -173,13 +180,14 @@
             { future = queue.copyRange(1, queue.size - 1) };
 
             collisions = current[\onsets].collect { |onset, index|
-              var collides = false;
+              var collides = false, previousCopyEnd;
 
               if (index >= current[\delayedFrom]
                 and: { onset.isNumber }
                 and: { this.prSwingEventAudible(current[\event], index) }) {
                 if (current[\cloneStart].notNil and: { index >= current[\cloneStart] }) {
-                  collides = (0 .. (index - 1)).any { |previousIndex|
+                  previousCopyEnd = index - (index % current[\cloneStart]) - 1;
+                  collides = (0 .. previousCopyEnd).any { |previousIndex|
                     var previousOnset = current[\onsets][previousIndex];
 
                     previousOnset.isNumber

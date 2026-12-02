@@ -127,7 +127,7 @@ Use the `:seq` selector to play every sample in a folder in index order, repeati
 - `chop`: (dur: Integer | Nil, drop: Integer | \jump, seed: Integer | Nil)Slices and repeats part of the beat in short bursts. Called with no arguments, it toggles: applies the default chop if none is active, disables it otherwise. Pass `0` to always disable. With `\jump`, the whole mix jumps together to random positions of a 4-bar grid, chosen by a global jump seed. `seed` sets it; otherwise the current one is kept, and it is cleared on Cmd-. like pattern seeds.
 - `gui`: Opens a gui window with pattern sliders at the mouse position. Once open, it updates automatically.
 - `keep` (id, ...otherIds): Keeps the selected active patterns and removes every other managed pattern; accepts IDs, arrays, and the same group targets as `solo`. All targets must match before anything stops.
-- `loadSoundfonts` (folder, presets?, families?): Silently indexes local SF2 banks with Python 3, optionally preloads presets or whole families (`families: [\bass, \guitar]`), and reports reader failure details.
+- `loadSoundfonts` (folder, presets?, families?): Silently indexes local SF2 banks in SuperCollider, optionally preloads presets or whole families (`families: [\bass, \guitar]`), and keeps the previous catalog on a failed reload.
 - `meter`: Toggles a server output level window at the top right corner of the screen, with one `LevelIndicator` per active output channel, the channel number underneath, and a master volume knob (-6 dB to +6 dB, double-click to reset) below them.
 - `mixer`: Opens an `NdefMixer` instance, always on top, and assigns it to the `~mixer` variable.
 - `pause` (id: symbol): Pauses a specific pattern.

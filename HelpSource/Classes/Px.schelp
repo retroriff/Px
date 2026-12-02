@@ -288,10 +288,10 @@ Px.loadSynthDefs;
 ::
 
 method:: loadSoundfonts
-Index local SoundFont 2 banks for the instrument method code::i::. Px uses Python 3 (standard library) to read bank metadata and reads PCM directly from the bank into shared server buffers. Keep the banks and their licenses in your own collection.
+Index local SoundFont 2 banks for the instrument method code::i::. SuperCollider reads the bank metadata and loads PCM directly from the bank into shared server buffers. Keep the banks and their licenses in your own collection.
 
 argument:: path
-Folder to search recursively for .sf2 files. With one argument, the loader silently indexes metadata in the background without preloading audio buffers or posting a preset list. Browse preset names, shorthands and exact addresses with code::Px.sf(id)::. An open browser updates when indexing finishes. Temporary result names remain distinct across class-library recompiles, and occupied names are skipped. Reader failures include the exit status and captured process output in the Post window.
+Folder to search recursively for .sf2 files. With one argument, the loader silently indexes metadata in the background without preloading audio buffers or posting a preset list. Browse preset names, shorthands and exact addresses with code::Px.sf(id)::. An open browser updates when indexing finishes. Unreadable banks are skipped when the folder has usable presets. If the folder has no usable presets, Px posts the folder and any bank errors. A failed reload keeps the last published catalog.
 
 argument:: presets
 Optional selector or array of selectors to prepare. Preloading runs silently in the background. The audio server must be running to prepare buffers. The first declaration of a scalar or a finite list of presets can also prepare its samples asynchronously before starting on the track's quantization grid. Preload every possible SoundFont choice of an open-ended instrument pattern. An unready choice advances silently.
@@ -318,7 +318,7 @@ Px.loadSoundfonts("~/Music/Soundfonts", ["sf/FluidR3_GM/0/38"]);
 
 The code::vel:: parameter accepts a number or Pattern in 0–1. Zero advances silently. Positive values map to MIDI velocities 1–127, 0.5 maps to 64, and the default is 100. Every member and layer of a chord shares the event's velocity. Key and velocity choose the layers. Velocity also controls gain, while code::amp:: and beat accents scale the output independently.
 
-The voice supports 16-bit PCM, key and velocity ranges, sample and loop offsets, linked stereo, zone pan, root and scale tuning, attenuation, the volume envelope and the three SF2 playback modes. Broken stereo links use the individual panned zones. Invalid loops play once. Filters, LFOs, modulation envelopes, custom modulators, exclusive classes and effect sends are outside the supported subset. The loader silently skips unusable banks and applies sample playback fallbacks. Existing tracks retain their prepared samples during a catalog refresh. After restarting the audio server, load the catalog again to prepare fresh buffers.
+The voice supports 16-bit PCM, key and velocity ranges, sample and loop offsets, linked stereo, zone pan, root and scale tuning, attenuation, the volume envelope and the three SF2 playback modes. Broken stereo links use the individual panned zones. Invalid loops play once. Filters, LFOs, modulation envelopes, custom modulators, exclusive classes and effect sends are outside the supported subset. Each call builds a fresh catalog. Buffers are shared within that catalog, and existing tracks and sounding voices retain their old samples until they finish using them. On an uncached read, Px checks the bank's size and modification time at whole-second resolution. Replacing a bank with a file of the same size and same whole-second modification time can escape this check. Call code::Px.loadSoundfonts:: again after replacing banks or restarting the audio server.
 
 method:: sf
 Opens the SoundFont browser for an existing regular pitched Px pattern. Calling it again for the same ID brings its window forward. Opening the browser leaves playback unchanged.

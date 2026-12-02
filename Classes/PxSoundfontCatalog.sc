@@ -11,57 +11,6 @@ PxSoundfontCatalog {
     };
   }
 
-  *prOutputPath {
-    var nextPath = {
-      Platform.defaultTempDir +/+ "px-sf-%.%.%.json".format(
-        thisProcess.pid, Date.getDate.rawSeconds.asStringPrec(17), UniqueID.next
-      );
-    };
-    var output = nextPath.value;
-
-    while { File.exists(output) or: { File.exists(output ++ ".log") } }
-    { output = nextPath.value };
-
-    ^output;
-  }
-
-  *prRead { |arguments|
-    var command, data, details = "", result;
-    var done = Condition.new;
-    var output = this.prOutputPath;
-    var diagnostics = output ++ ".log";
-    var reader = PxSoundfontCatalog.filenameSymbol.asString.dirname +/+ "../Tools/soundfont.py";
-    command = (["python3", reader, output] ++ arguments).collect { |item| item.asString.shellQuote }.join(" ")
-      ++ " > " ++ diagnostics.shellQuote ++ " 2>&1";
-
-    protect {
-      command.unixCmd({ |status|
-        result = status;
-        done.test = true;
-        done.signal;
-      }, postOutput: false);
-      done.wait;
-
-      if (result != 0) {
-        if (File.exists(diagnostics))
-        { details = File.readAllString(diagnostics) ?? "" };
-
-        if (details.isEmpty)
-        { details = "No process output was captured." };
-
-        Error("SoundFont reader failed (exit %) for %\n%".format(
-          result, arguments[1].asString.asCompileString, details
-        )).throw;
-      };
-
-      data = output.parseYAMLFile;
-    } {
-      File.delete(output);
-      File.delete(diagnostics);
-    };
-    ^data;
-  }
-
   *new { |rows|
     ^super.new.init(rows);
   }
@@ -93,10 +42,6 @@ PxSoundfontCatalog {
       selectors[group ++ ":seq"] = rowsForGroup;
       selectors[group ++ ":rand"] = rowsForGroup;
     };
-  }
-
-  matches { |rows|
-    ^this.valid and: { catalogRows == rows };
   }
 
   valid { ^epoch == serverEpoch }
@@ -147,11 +92,12 @@ PxSoundfontCatalog {
 
   prCoverage { |row|
     var address = row["address"];
-    var data;
 
     if (coverage[address].isNil) {
-      data = this.class.prRead(["coverage", row["path"], row["stamp"], row["bank"], row["program"]]);
-      coverage[address] = data["coverage"];
+      var layers = PxSoundfontReader.prUseFile(row["path"], { |file|
+        PxSoundfontReader.prLayers(file, row);
+      });
+      coverage[address] = PxSoundfontReader.prCoverage(layers);
     };
 
     ^coverage[address];
@@ -253,7 +199,7 @@ PxSoundfontCatalog {
     var acquired = lock;
     var added = Dictionary.new;
     var address = row["address"];
-    var data, file, layers, path = row["path"];
+    var layers, path = row["path"];
     var server = Server.default;
 
     if (this.valid.not or: { server.serverRunning.not })
@@ -264,17 +210,13 @@ PxSoundfontCatalog {
       server.sync;
     };
 
-    file = File(path, "rb");
-
-    if (file.isOpen.not)
-    { Error("Cannot read SoundFont" + path).throw };
-
     {
-      protect {
-        data = this.class.prRead(["preset", path, row["stamp"], row["bank"], row["program"]]);
+      this.prCheckServer(acquired);
+      layers = PxSoundfontReader.prUseFile(path, { |file|
+        var metadata = PxSoundfontReader.prLayers(file, row, { this.prCheckServer(acquired) });
         this.prCheckServer(acquired);
         loading = added;
-        layers = data["layers"].collect { |fields|
+        metadata.collect { |fields|
           var layer = ();
           fields.keysValuesDo { |key, value|
             if (["left", "right"].includesEqual(key)) {
@@ -295,7 +237,7 @@ PxSoundfontCatalog {
           };
           layer;
         };
-      } { file.close };
+      });
       this.prCheckServer(acquired);
     }.try { |error|
       if (this.valid)
@@ -331,6 +273,7 @@ PxSoundfontCatalog {
       buffer.alloc({ |buf| [\b_query, buf.bufnum] });
       server.sync;
     } { reply.free };
+    this.prCheckServer(acquired);
 
     if (allocated.not)
     { Error("SoundFont buffer allocation failed").throw };

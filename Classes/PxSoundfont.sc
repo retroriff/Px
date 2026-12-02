@@ -4,33 +4,38 @@
     soundfontRefresh = request;
 
     {
-      var catalog, data, previous, rows;
+      var catalog, discard, folder, previous, rows;
+      discard = {
+        CmdPeriod.remove(discard);
+
+        if (catalog.notNil and: { catalog !== soundfonts }) {
+          catalog.retire;
+          catalog = nil;
+        };
+      };
+
       {
-        data = PxSoundfontCatalog.prRead(["catalog", path.standardizePath]);
+        folder = path.standardizePath;
+        rows = PxSoundfontReader.prCatalog(folder);
 
         if (soundfontRefresh === request) {
-          previous = soundfonts;
-          catalog = previous;
-
-          if (previous.isNil or: { previous.matches(data["presets"]).not })
-          { catalog = PxSoundfontCatalog(data["presets"]) };
-
-          rows = catalog.prPreloadRows(presets, families);
-
-          catalog.prepare(rows);
+          catalog = PxSoundfontCatalog(rows);
+          CmdPeriod.add(discard);
+          catalog.prepare(catalog.prPreloadRows(presets, families));
 
           if (soundfontRefresh === request) {
+            previous = soundfonts;
             soundfonts = catalog;
-            soundfontPath = path.standardizePath;
-
-            if (previous.notNil and: { previous !== catalog })
-            { previous.retire };
+            soundfontPath = folder;
+            previous !? { previous.retire };
           };
         };
-      }.try { |error| error.errorString.postln };
+      }.try { |error|
+        if (soundfontRefresh === request)
+        { error.errorString.postln };
+      };
 
-      if (catalog.notNil and: { catalog !== soundfonts } and: { catalog !== previous })
-      { catalog.retire };
+      discard.value;
     }.fork(AppClock);
   }
 

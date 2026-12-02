@@ -127,6 +127,9 @@ Classes/           - Core class definitions (.sc files)
   PxNotes.sc      - Note/degree pattern handling
   PxMidi.sc       - MIDI functionality
   PxSwing.sc      - Swing timing and event collision handling
+  PxSoundfont.sc  - SoundFont loading, event playback and range notices
+  PxSoundfontCatalog.sc - Preset resolution, metadata coverage and buffer ownership
+  PxSoundfontGui.sc - Per-track SoundFont browser and performance overrides
   Fx.sc           - Effects handler
   Dx.sc           - Drum machines
   Lx.sc           - Multi-track sample looper

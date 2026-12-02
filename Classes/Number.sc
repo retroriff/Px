@@ -186,7 +186,7 @@
       { id = pattern[\id] };
     };
 
-    PxDebouncer.current = PxDebouncer(this, Px.last[id]);
+    PxDebouncer.current = PxDebouncer(this, this.prEditablePattern(id));
   }
 
   stop { |value|
@@ -200,6 +200,10 @@
   solo { |value|
     var isSolo = value != 0;
     this.prDebouncer.enqueue([\solo, isSolo]);
+  }
+
+  vel { |value|
+    this.prDebouncer.enqueue([\sfVelocity, value]);
   }
 
   weight { |value|
@@ -385,7 +389,7 @@
       play: this.prCreateArrayFromSample(play),
     );
 
-    if (i.isKindOf(Pattern) || i.isArray) {
+    if (i.isKindOf(Pattern) || i.isArray or: { Px.prIsSoundfont(i) and: { this.prHasDrumMachine.not } }) {
       newPattern[\id] = this.asSymbol;
       newPattern[\instrument] = i;
     } {
@@ -472,6 +476,9 @@
     pattern = pattern ?? Px.patternState;
 
     if (pattern.notNil) {
+      if (Px.prSoundfontCandidates(pattern[\instrument]).notEmpty)
+      { pattern = pattern.copy };
+
       pattern.putAll(pairs);
 
       if (pattern[\fx] === Nil)
@@ -481,10 +488,19 @@
     };
   }
 
+  prEditablePattern { |id|
+    var request = Px.prPendingSoundfont(id);
+
+    if (request.notNil)
+    { ^request[\pattern] };
+
+    ^Px.last[id];
+  }
+
   prDebouncer {
     if (PxDebouncer.current.isNil
       or: { PxDebouncer.current.original != this })
-    { PxDebouncer.current = PxDebouncer(this, Px.last[this.asSymbol]) };
+    { PxDebouncer.current = PxDebouncer(this, this.prEditablePattern(this.asSymbol)) };
 
     ^PxDebouncer.current;
   }

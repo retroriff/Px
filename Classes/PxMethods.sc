@@ -29,6 +29,9 @@
   }
 
   *clear {
+    this.prClearSoundfontBrowsers;
+    soundfontPending.clear;
+    soundfontRefresh = nil;
     chorusPatterns.clear;
     colors.clear;
     cycleOrigins.clear;
@@ -70,7 +73,7 @@
     { ^("🔴 Every keep target must match an active pattern") };
 
     keepIds = groups.flatten.asSet;
-    stopIds = (last.keys.asArray ++ mutedPatterns.keys.asArray ++ lastFormatted.keys.asArray)
+    stopIds = (last.keys.asArray ++ mutedPatterns.keys.asArray ++ lastFormatted.keys.asArray ++ soundfontPending.keys.asArray)
       .asSet.asArray.reject { |id| keepIds.includes(id) };
 
     keepIds.do { |id| mutedPatterns.removeAt(id) };
@@ -101,6 +104,7 @@
 
   *pause { |id|
     id = id.asSymbol;
+    soundfontPending.removeAt(id);
     pausedPatterns.add(id);
     fork {
       TempoClock.default.timeToNextBeat(quant).wait;
@@ -120,6 +124,10 @@
   *release { |time, id|
     var anyParam = [id, time];
     var fadeTime = time.isInteger.if(time, 10);
+
+    if (id.isNil or: { id == \all })
+    { soundfontPending.clear }
+    { soundfontPending.removeAt(id.asSymbol) };
 
     if (anyParam.includes(\all)) {
       var tdefs = Tdef.all.select { |t| t.isPlaying }.keys;
@@ -141,6 +149,7 @@
 
     if (id.notNil) {
       id = id.asSymbol;
+      this.prResetSoundfontBrowser(id, true);
       colors.removeAt(id);
       cycleOrigins.removeAt(id);
       last.removeAt(id);
@@ -168,6 +177,7 @@
       ^Ndef(id);
     };
 
+    this.prClearSoundfontBrowsers;
     Ndef(\px).free(fadeTime);
     colors = Dictionary.new;
     last = Dictionary.new;
@@ -270,8 +280,9 @@
     idArray do: { |id|
       var pattern = last[id] ?? mutedPatterns[id] ?? lastFormatted[id];
       var pdef = Pdef.at(id);
+      var pending = soundfontPending.removeAt(id);
 
-      if (pattern.isNil and: { pdef.isNil or: { pdef.source.isNil } })
+      if (pending.isNil and: { pattern.isNil } and: { pdef.isNil or: { pdef.source.isNil } })
       { ^("🔴 Pattern" + id + "does not exist") };
 
       if (pattern.notNil and: { pattern[\hasGate] == false })
@@ -279,6 +290,7 @@
 
       tailWaits[id] = this.prStopTailWait(pattern, tailWait);
 
+      this.prResetSoundfontBrowser(id, true);
       cycleOrigins.removeAt(id);
       last.removeAt(id);
       lastFormatted.removeAt(id);
@@ -310,6 +322,8 @@
   }
 
   *prStopAll {
+    this.prClearSoundfontBrowsers;
+    soundfontPending.clear;
     last.keysValuesDo { |id, event|
       if (event[\hasGate] == false)
       { this.prChannelNoteOff(event[\chan]) };
@@ -406,7 +420,7 @@
     };
 
     if (add.notNil)
-    { ^this.loadSynthDefs(only: [\grainLoop, \loop, \PlayBuf, \Sx]) };
+    { ^this.loadSynthDefs(only: [\grainLoop, \loop, \PlayBuf, \PlaySoundfont, \Sx]) };
 
     ^this.loadSynthDefs;
   }
@@ -494,6 +508,7 @@
   *prMute { |event|
     var id = event[\id];
 
+    soundfontPending.removeAt(id);
     mutedPatterns.put(id, event);
 
     if (event[\hasGate] == false)

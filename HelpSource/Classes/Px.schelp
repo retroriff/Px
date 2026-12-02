@@ -287,6 +287,66 @@ Px.loadSynthDefs;
 2 i: \supersaw dur: 1 amp: 0.2 detune: 0.3 spread: 0.8;
 ::
 
+method:: loadSoundfonts
+Index local SoundFont 2 banks for the instrument method code::i::. Px uses Python 3 (standard library) to read bank metadata and reads PCM directly from the bank into shared server buffers. Keep the banks and their licenses in your own collection.
+
+argument:: path
+Folder to search recursively for .sf2 files. With one argument, the loader silently indexes metadata in the background without preloading audio buffers or posting a preset list. Browse preset names, shorthands and exact addresses with code::Px.sf(id)::. An open browser updates when indexing finishes. Temporary result names remain distinct across class-library recompiles, and occupied names are skipped. Reader failures include the exit status and captured process output in the Post window.
+
+argument:: presets
+Optional selector or array of selectors to prepare. Preloading runs silently in the background. The audio server must be running to prepare buffers. The first declaration of a scalar or a finite list of presets can also prepare its samples asynchronously before starting on the track's quantization grid. Preload every possible SoundFont choice of an open-ended instrument pattern. An unready choice advances silently.
+
+argument:: families
+Optional family name or array of names to preload in full, across all files and versions. Use the browser's family names, case-insensitively, such as code::\bass::, code::\guitar:: or code::"Synth Pad"::. Underscores may replace spaces, for example code::\synth_pad::. Families can be combined with individual preset selectors. Unknown families report the available names and abort the preload before any samples are uploaded. Overlapping selections share the same buffers. Family preloading runs silently in the background and requires a running audio server.
+
+code::
+Px.loadSoundfonts("~/Music/Soundfonts", families: \bass);
+Px.loadSoundfonts("~/Music/Soundfonts", families: [\bass, \guitar, \synth_pad]);
+Px.loadSoundfonts("~/Music/Soundfonts", ["sf/FluidR3_GM/0/38"], families: \piano);
+::
+
+discussion::
+Shorthands use lowercase ASCII letters and digits, with punctuation and spaces collapsed to underscores. A Symbol or String without a suffix selects variant zero. Numbered variants follow filename order (case-insensitive, then exact spelling), bank and program. Adding a matching bank can change variant numbers. If a numeric suffix exceeds the last variant, Px prints the maximum and plays that last variant. Other selectors in the pattern keep their own variants.
+
+Use code::"sf_synth_bass_1:seq":: to cycle through all variants in index order. Use code::"sf_synth_bass_1:rand":: to repeat a seeded sequence of eight random choices. With code::seed: \rand:: it picks a fresh variant each time and avoids consecutive repeats when there is more than one variant. Each event chooses one variant for the whole chord. Both suffixes prepare the full group and can appear inside an instrument list. An exact address preserves the file stem's punctuation and case. Files with duplicate stems are skipped.
+
+code::
+Px.loadSoundfonts("~/Music/Soundfonts", ["sf/FluidR3_GM/0/38"]);
+1 i: "sf/FluidR3_GM/0/38" note: \c2 dur: 1 vel: [0.25, 0.8].pseq amp: 0.3;
+\1 i: "sf/FluidR3_GM/0/38";
+::
+
+The code::vel:: parameter accepts a number or Pattern in 0–1. Zero advances silently. Positive values map to MIDI velocities 1–127, 0.5 maps to 64, and the default is 100. Every member and layer of a chord shares the event's velocity. Key and velocity choose the layers. Velocity also controls gain, while code::amp:: and beat accents scale the output independently.
+
+The voice supports 16-bit PCM, key and velocity ranges, sample and loop offsets, linked stereo, zone pan, root and scale tuning, attenuation, the volume envelope and the three SF2 playback modes. Broken stereo links use the individual panned zones. Invalid loops play once. Filters, LFOs, modulation envelopes, custom modulators, exclusive classes and effect sends are outside the supported subset. The loader silently skips unusable banks and applies sample playback fallbacks. Existing tracks retain their prepared samples during a catalog refresh. After restarting the audio server, load the catalog again to prepare fresh buffers.
+
+method:: sf
+Opens the SoundFont browser for an existing regular pitched Px pattern. Calling it again for the same ID brings its window forward. Opening the browser leaves playback unchanged.
+
+argument:: id
+The numeric pattern ID, for example code::1::. SynthDef and SoundFont tracks are supported, including paused and solo-muted tracks. Drum machines, MIDI output, loop and sample tracks are excluded. Missing tracks or catalogs are explained in the window.
+
+discussion::
+Select a family, preset name and version using three square lists, each fixed at 220 by 220 pixels. Click or use Up/Down to select; Left/Right, Tab and Shift-Tab move between columns. Each selection prepares its resulting version automatically. Family and name branches remember their last selection. Versions retain their original SF2 names and Px indices, with bank/program shown for duplicates within a file. The chosen sound is stored by its exact address. Read-only Exact and Shorthand fields show the selected row's equivalent selectors as quoted SC strings for use in instrument declarations: for example, code::"sf/Chaos/0/32":: and code::"sf_acoustic_bass:0"::. Click a field to select all its text and copy it with the usual keyboard shortcut. A read-only Preload field also provides a complete code::Px.loadSoundfonts(folder, [exactAddress]);:: example for preparing only the selected preset/version. It uses the original catalog folder and quotes both arguments safely. Click it to select the whole example for copying. A preset without a normalized shorthand still provides its exact address and preload example.
+
+Below the lists, two equal-width bordered panels share the list background and project border color. The left panel groups the three knobs and Follow pattern button; the right panel contains status, selectable selectors, a copyable preset preload example and playable range. Loading status uses the project warning yellow and returns to white when preparation finishes or fails.
+
+A concrete current SoundFont is selected on opening. Patterned instruments and code:::seq:: or code:::rand:: selectors show that multiple sounds are playing until a fixed version is chosen. Preparation is delayed briefly to coalesce arrow presses, and the window shows progress or failure. The previous sound continues while loading. Running SoundFont tracks switch on their next note without restarting their streams. Switching from a SynthDef uses the normal Px quantization grid. Paused and muted tracks remain silent.
+
+The Amp knob multiplies each resolved event amplitude from 0 to 2, starting at 1. Double-clicking Amp centers it at ×1. Accents, dynamics and rests remain intact. Velocity starts in Follow pattern mode, using the pattern's velocity or MIDI 100 when omitted. Moving it overrides velocity with an integer from 0 to 127; zero is silent. The Follow pattern button restores the original velocity source. Octave transposes the final pitch from -4 to +4 whole octaves, starting at 0, including degrees and chords. Its vertical dragging is deliberately slow and moves smoothly between steps, while the readout and playback remain in whole octaves. With the knob focused, unmodified arrow keys move by exactly one octave. Double-clicking Octave centers it at 0. Knobs affect subsequent notes and preserve stream position.
+
+Settings are remembered per exact version for this track during the session. A newly visited version inherits the currently displayed octave offset, whether its buffers were preloaded or need preparation. Revisiting a version restores its saved settings. Closing the window keeps them active. A new explicit instrument declaration takes precedence; stopping or clearing the track discards browser state.
+
+The playable range shows the file's validated key spans, preserving gaps, with MIDI numbers and Px note names (C2 is MIDI 48). It reflects an overridden or scalar velocity. A varying velocity source shows the velocity-dependent union. Velocity zero and velocities with no usable layers show an empty range. Inspecting ranges reads metadata without allocating server buffers. Notes outside the active range are silent; the Post window reports missed keys and velocity, including for plain instrument declarations, with repeated notices suppressed.
+
+Families use GM program groups for known GM banks, explicit categories for known dedicated libraries, Percussion for percussion banks (including GeneralUserGS bank 120 and JCLive split-kit banks 126/127), and Other when the mapping is unknown. Catalog reloads refresh the lists. Reload the catalog after restarting the server.
+
+code::
+Px.loadSoundfonts("~/Music/Soundfonts");
+1 i: \sine note: [\c2, \eb2, \g2].pseq dur: 0.5;
+Px.sf(1);
+::
+
 method:: loadSamples
 Loads audio samples from a directory structure into the sample dictionary.
 
@@ -727,9 +787,12 @@ code::
 ::
 
 ## delay
-|| Applies delay to the pattern.
+|| Applies tempo-synced delay to the pattern. Accepts a mix value or code::[mix, delaytime, delayfeedback]::. Delay time is in beats. Omitted trailing arguments use the Fx defaults: delay time 0.25 and feedback 0.4. The mix can also be a Pattern inside the array.
 code::
 1 play: "fm" dur: 1 delay: 0.2;
+2 i: "tri_perc" amp: 0.3 dur: 1 note: \cs2 delay: [1, 0.25, 1];
+2 delay: [0.5, 0.5];
+2 delay: [Pseq([1, 0], inf), 0.25, 0.4];
 ::
 
 ## hpf

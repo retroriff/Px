@@ -69,6 +69,7 @@ The superclass that generates the patterns from an array of events with a simpli
 | `swing`   | offset: beats \| [offset, period] \| Pattern      | Delays the event ending at each period boundary. A number or Pattern uses a one-beat period; coincident audible hits play once                                                               |
 | `sustain` | beats: number \| Pattern                          | Note length in beats, independent of `dur`. Overrides `legato` when set                                                                                                                      |
 | `unsolo`  | None                                              | Restore all patterns that have been muted by solo method                                                                                                                                     |
+| `vel`     | number 0..1 or Pattern                            | Selects SoundFont velocity layers and touch response. `amp` controls output gain. |
 | `weight`  | range 0..1                                        | Generates a list of probabilities or weights. Value range from 0 to 1. Tenths change the probability of hits and rests while hundredths defines the probabilty of switching between 2 tenths |
 
 ### FX integer pattern methods
@@ -82,7 +83,7 @@ These methods add effects directly to a pattern's proxy via the Fx class. They a
 | `blp`        | mix?: range 0..1                                | Band-limited low-pass filter |
 | `compressor` | mix?: range 0..1, thresh?, ratio?, gain?        | Dynamic range compressor     |
 | `crush`      | mix?: range 0..1, bits?: number, rate?: number  | Bit crusher                  |
-| `delay`      | mix?: range 0..1, delaytime?, delayfeedback?    | Delay effect                 |
+| `delay`      | mix?: range 0..1, delaytime?, delayfeedback? \| [mix, delaytime, delayfeedback] | Tempo-synced delay; accepts array arguments in `delay:` |
 | `dist`       | mix?: range 0..1, drive?: number                | Guitar amp style distortion  |
 | `duck`       | mix?: range 0..1, thresh?: number, src?: Symbol | Sidechain compression        |
 | `flanger`    | mix?: range 0..1                                | Flanger effect               |
@@ -108,7 +109,7 @@ These methods add effects directly to a pattern's proxy via the Fx class. They a
 | Name    | Arguments                                                  | Description                            |
 | ------- | ---------------------------------------------------------- | -------------------------------------- |
 | `grain` | [folder: string, file: number \| \jump \| \rand \| \seq]\* | Plays a granular texture; skips missing samples |
-| `i`     | name: string                                               | Plays a SynthDef, including `\square` (`width` 0–1), `\saw`, `\supersaw` (`detune` in semitones), and level-calibrated `\white`, `\brown`, `\pink` noise, or a drum sample; drum suffixes `:index`, `:seq`, and `:rand` select samples; accepts list patterns such as `pshufn` for drum instruments; skips unknown SynthDefs and missing samples |
+| `i`     | name: string                                               | Plays a SynthDef, including `\square` (`width` 0–1), `\saw`, `\supersaw` (`detune` in semitones), and level-calibrated `\white`, `\brown`, `\pink` noise, a SoundFont preset (e.g. `"sf/FluidR3_GM/0/38"`; shorthand suffixes `:seq` and `:rand` cycle or randomize variants, and oversized indices select the last variant), or a drum sample; drum suffixes `:index`, `:seq`, and `:rand` select samples; accepts list patterns such as `pshufn` for drum instruments; skips unknown SynthDefs and missing samples |
 | `loop`  | [folder: string, file: number \| \jump \| \rand \| \seq]\* | Plays a loop from a buffer; sample lists support `pshufn`; skips missing samples |
 | `play`  | [folder: string, file: number \| array \| \rand \| \seq]\* | Plays a buffer; sample lists support `pshufn`; skips missing samples  |
 
@@ -126,6 +127,7 @@ Use the `:seq` selector to play every sample in a folder in index order, repeati
 - `chop`: (dur: Integer | Nil, drop: Integer | \jump, seed: Integer | Nil)Slices and repeats part of the beat in short bursts. Called with no arguments, it toggles: applies the default chop if none is active, disables it otherwise. Pass `0` to always disable. With `\jump`, the whole mix jumps together to random positions of a 4-bar grid, chosen by a global jump seed. `seed` sets it; otherwise the current one is kept, and it is cleared on Cmd-. like pattern seeds.
 - `gui`: Opens a gui window with pattern sliders at the mouse position. Once open, it updates automatically.
 - `keep` (id, ...otherIds): Keeps the selected active patterns and removes every other managed pattern; accepts IDs, arrays, and the same group targets as `solo`. All targets must match before anything stops.
+- `loadSoundfonts` (folder, presets?, families?): Silently indexes local SF2 banks with Python 3, optionally preloads presets or whole families (`families: [\bass, \guitar]`), and reports reader failure details.
 - `meter`: Toggles a server output level window at the top right corner of the screen, with one `LevelIndicator` per active output channel, the channel number underneath, and a master volume knob (-6 dB to +6 dB, double-click to reset) below them.
 - `mixer`: Opens an `NdefMixer` instance, always on top, and assigns it to the `~mixer` variable.
 - `pause` (id: symbol): Pauses a specific pattern.
@@ -133,6 +135,7 @@ Use the `:seq` selector to play every sample in a folder in index order, repeati
 - `resume` (id: symbol): Resumes a paused pattern.
 - `save`: Saves a chorus.
 - `set`: Sets a parameter for all active patterns.
+- `sf` (id): Opens a SoundFont browser with 220 × 220 px lists, paired panels, copyable selectors and preset preload examples, playable ranges, and remembered controls; double-click Amp or Octave to reset.
 - `shuffle` (id: symbol, history: symbol): Generates a new random seed for a pattern, or all patterns when id is not provided. Use `history:` to restore a previous shuffle state.
 - `shuffleHistory`: Returns a Dictionary containing all stored shuffle snapshots.
 - `solo` (id, ...otherIds): Solos any number of patterns, muting all others. Accepts pattern IDs, arrays, or group targets (`\dx`, `\lx`, a drum machine number/alias). Pass `false` to unsolo.

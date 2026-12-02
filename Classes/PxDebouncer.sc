@@ -39,14 +39,24 @@ PxDebouncer {
 
   commit {
     var pairs = [];
-    var capturedFxList, capturedIsFullDeclaration;
+    var activate, applyFx, capturedFxList, capturedIsFullDeclaration, id, previous, result, wasPaused, wasStopped;
 
     if (pending.size == 0 and: { fxList.size == 0 } and: { isFullDeclaration.not })
     { ^this };
 
+    id = pattern !? { pattern[\id] };
     pairs = pending.flatten;
     capturedFxList = fxList;
     capturedIsFullDeclaration = isFullDeclaration;
+
+    if (id.notNil and: { capturedIsFullDeclaration.not }) {
+      previous = Px.prPendingSoundfont(id);
+
+      if (previous.notNil) {
+        capturedFxList = (previous[\effects] ?? []) ++ capturedFxList;
+        capturedIsFullDeclaration = previous[\full] ?? false;
+      };
+    };
 
     pending.clear;
     fxList = List.new;
@@ -56,31 +66,57 @@ PxDebouncer {
     if (this === current)
     { current = nil };
 
-    if (capturedIsFullDeclaration and: { pattern.notNil }) {
-      Px.pausedPatterns.remove(pattern[\id]);
-      Px.stoppedPatterns.remove(pattern[\id]);
+    wasPaused = Px.pausedPatterns.includes(id);
+    wasStopped = Px.stoppedPatterns.includes(id);
+    activate = {
+      if (capturedIsFullDeclaration and: { id.notNil }) {
+        Px.pausedPatterns.remove(id);
+        Px.stoppedPatterns.remove(id);
+      };
     };
 
-    original.prUpdatePattern(pairs, pattern);
+    if (capturedIsFullDeclaration and: { id.notNil })
+    { Px.prResetSoundfontBrowser(id) };
 
-    if (pattern.notNil and: {
-      Pdef.at(pattern[\id]).notNil
-      and: { Pdef.at(pattern[\id]).source.notNil }
-    }) {
-      var capturedId = pattern[\id];
-      var capturedPreviousFx = Fx.prFxNames(capturedId);
-      var capturedGeneration = Fx.generation;
+    activate.value;
 
-      pendingSyncs = pendingSyncs + 1;
+    applyFx = {
+      if (pattern.notNil and: {
+        Pdef.at(pattern[\id]).notNil
+        and: { Pdef.at(pattern[\id]).source.notNil }
+      }) {
+        var capturedId = pattern[\id];
+        var capturedPreviousFx = Fx.prFxNames(capturedId);
+        var capturedGeneration = Fx.generation;
 
-      fork {
-        Server.default.sync;
+        pendingSyncs = pendingSyncs + 1;
 
-        if (capturedGeneration == Fx.generation) {
-          Px.prApplyFx(capturedId, capturedFxList, capturedIsFullDeclaration, capturedPreviousFx);
-          pendingSyncs = (pendingSyncs - 1).max(0);
+        fork {
+          Server.default.sync;
+
+          if (capturedGeneration == Fx.generation) {
+            Px.prApplyFx(capturedId, capturedFxList, capturedIsFullDeclaration, capturedPreviousFx);
+            pendingSyncs = (pendingSyncs - 1).max(0);
+          };
         };
       };
+    };
+    result = original.prUpdatePattern(pairs, pattern);
+
+    if (result === false) {
+      var request = Px.prPendingSoundfont(id);
+
+      if (wasPaused)
+      { Px.pausedPatterns.add(id) };
+
+      if (wasStopped)
+      { Px.stoppedPatterns.add(id) };
+
+      if (request.notNil) {
+        request.putAll((activate: activate, after: applyFx, effects: capturedFxList, full: capturedIsFullDeclaration));
+      };
+    } {
+      applyFx.value;
     };
   }
 

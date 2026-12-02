@@ -50,6 +50,9 @@
     var number = this.asInteger;
     var id;
 
+    if (Px.prValidSoundfontStop(this, value).not)
+    { ^PxStopDeclaration.new };
+
     if (value.isString.not and: { value.isKindOf(Pattern) || value.isArray })
     { id = this }
     { id = number.createId(value) };

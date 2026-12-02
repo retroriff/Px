@@ -58,6 +58,8 @@
 
 ## Dependencies
 
+Implement shipped Px functionality in SuperCollider using existing dependencies. Adding another runtime language, interpreter, external executable, or package requires explicit user agreement before implementation. Development-only scripts must remain optional and must never be invoked by shipped functionality.
+
 - **Bjorklund** — Euclidean rhythm generation
 - **VSTPlugin** — VST plugin integration
 

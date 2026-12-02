@@ -39,6 +39,12 @@ Px {
   classvar <seeds;
   classvar <shuffleHistory;
   classvar <>skipFillCascade;
+  classvar soundfontBrowsers;
+  classvar soundfontNotices;
+  classvar soundfontPath;
+  classvar soundfontPending;
+  classvar soundfontRefresh;
+  classvar soundfonts;
   classvar <>stoppedPatterns;
   classvar <>window;
   classvar <windowWidth;
@@ -66,7 +72,12 @@ Px {
     seeds = Dictionary.new;
     shuffleHistory = Dictionary.new;
     skipFillCascade = false;
+    soundfontBrowsers = IdentityDictionary.new;
+    soundfontNotices = IdentityDictionary.new;
+    soundfontPending = IdentityDictionary.new;
     stoppedPatterns = IdentitySet.new;
+    Class.initClassTree(Event);
+    Event.addEventType(\pxSoundfont, { |server| Px.prPlaySoundfont(currentEnvironment, server) });
     windowWidth = 68;
     windowHeight = 350.min(Window.screenBounds.height / 4);
 
@@ -84,14 +95,20 @@ Px {
 
   *new { |newPattern|
     var isNewNdef, pattern, pdef, playList;
-    var missingSynthDef = this.prMissingSynthDef(newPattern);
+    var missingSynthDef;
     var previousPattern = last[newPattern[\id]];
     var previousRhythm = previousPattern !? { previousPattern[\rhythmBeats] ?? previousPattern[\totalBeats] };
 
+    soundfontPending.removeAt(newPattern[\id]);
+    missingSynthDef = this.prMissingSynthDef(newPattern);
+
     if (missingSynthDef.notNil) {
       this.prPrint("🔴 SynthDef not found:" + missingSynthDef);
-      ^this;
+      ^false;
     };
+
+    if (this.prAwaitSoundfonts(newPattern))
+    { ^false };
 
     this.prInitializeDictionaries(newPattern);
     this.prHandleSoloPattern(newPattern);
@@ -478,7 +495,7 @@ Px {
   }
 
   *prCreateInstrument { |pattern|
-    if (pattern[\instrument].isArray) {
+    if (pattern[\instrument].isArray and: { this.prIsSoundfont(pattern[\instrument]).not }) {
       pattern[\instrument] = Pseq(pattern[\instrument], pattern[\repeat] ?? inf);
     };
 
@@ -574,6 +591,9 @@ Px {
     bindPattern.removeAt(\swing);
     bindPattern.removeAt(\totalBeats);
 
+    if (bindPattern[\sfVelocity].notNil and: { this.prMayPlaySoundfont(pattern).not })
+    { this.prRestoreSynthVelocity(bindPattern) };
+
     pbindef = Pbind(*bindPattern.asPairs);
     pbindef = this.prCreateChop(pattern, pbindef);
     pbindef = this.prCreateRest(pattern, pbindef);
@@ -592,6 +612,7 @@ Px {
     if (this.prIsSilenced(id))
     { ^pdef };
 
+    pbindef = this.prSoundfontPattern(pattern, pbindef);
     pdef.source = pbindef;
     cycleOrigins[id] = patternQuant.asQuant.nextTimeOnGrid(TempoClock.default);
 
@@ -633,20 +654,26 @@ Px {
     last[pattern[\id]] = pattern;
   }
 
+  *prSeparateInstrument { |pattern|
+    ^pattern[\chan].notNil
+      or: { pattern[\drumMachine].notNil }
+      or: { pattern[\play].notNil }
+      or: { pattern[\loop].notNil }
+      or: { pattern[\grain].notNil };
+  }
+
   *prMissingSynthDef { |pattern|
     var instrument = pattern[\instrument];
 
-    if (pattern[\chan].notNil
-      or: { pattern[\play].notNil }
-      or: { pattern[\loop].notNil }
-      or: { pattern[\grain].notNil })
+    if (pattern[\chan].notNil or: { pattern[\play].notNil } or: { pattern[\loop].notNil }
+      or: { pattern[\grain].notNil } or: { this.prIsSoundfont(instrument) })
     { ^nil };
 
     if (instrument.isArray or: { instrument.isKindOf(ListPattern) }) {
       var names = if (instrument.isArray) { instrument } { instrument.list };
 
       ^names.detect { |name|
-        name.isKindOf(Symbol) and: { SynthDescLib.global[name].isNil }
+        name.isKindOf(Symbol) and: { this.prIsSoundfont(name).not } and: { SynthDescLib.global[name].isNil }
       };
     };
 

@@ -136,11 +136,6 @@
   }
 
   reverse { |mix, beats|
-    if (mix.isArray) {
-      beats = mix[1];
-      mix = mix[0];
-    };
-
     this.prFx(\reverse, [mix, beats]);
   }
 
@@ -175,6 +170,9 @@
   prFx { |fx, args|
     var debouncer = this.prDebouncer;
     var id = debouncer.pattern !? { |pattern| pattern[\id] };
+
+    if (args[0].isArray)
+    { args = args[0].keep(args.size) };
 
     if (args[0].isKindOf(Pattern) and: { id.notNil })
     { debouncer.enqueue([\fxMix, Pfunc({ Fx.prAdvanceMixStreams(id); 0 })]) };

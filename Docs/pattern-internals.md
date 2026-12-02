@@ -11,6 +11,7 @@ Patterns are SuperCollider Event dictionaries stored in `Px.last[id]`. Each patt
 - **Audio parameters** - amp, dur, pan, octave, degree, scale
 - **Rhythm** - beat, beatSet, fill, weight, euclid, rest, repeat, human
 - **Effects** - fx, fade, chop, reverb
+- **Inline effect arguments** - Every Number effect method in `Classes/PxFx.sc` accepts a scalar mix, positional arguments, or one array starting with the mix in Fx parameter order. `Number.prFx` expands the array before detecting a Pattern mix and enqueuing the effect. Omitted trailing parameters use Fx defaults. Only the mix accepts a Pattern; remaining values use the corresponding Fx parameter types. `pan:` and the `fx:` selector retain their own array meanings.
 - **Effect selection** - `fxSelect` stores the pattern of Fx effect names and is removed before Pbind creation. `fxMix` remains a callback that advances the selector and any pattern-driven effect mix streams once per event. The selector's candidate names are read through `Pn` and `Ptrace` wrappers, so `pshufn.trace` retains the Fx selector behavior. The chosen effect uses its Fx method's default mix. Numeric `fx` remains a SynthDef control; switching to a selector removes the previous numeric control, and switching to a number clears the selector. The shared `fxMix` callback remains available to pattern-driven effect mixes.
 - **MIDI** - chan, midiout, midicmd, midinote
 - **Samples** - loop, play, file
@@ -306,8 +307,6 @@ Run the live checks in a separate SuperCollider session after recompiling the cl
 2. With the server running, preload an exact preset and a family. Play scalar and list selectors as well as `:seq` and `:rand`. Listen for pitch, stereo, looping and release.
 3. Open `Px.sf`, check the playable range at different velocities, and change versions quickly. Confirm the latest selection plays and an out-of-range note reports its miss.
 4. While a note is sounding, try a failed reload and confirm the last catalog stays available. Reindex a valid folder and listen for the old tail to finish. Restart the server, reload the folder, and confirm fresh buffers are prepared.
-
-Remove `Tools/soundfont.py`, `Tests/test_soundfont.py`, `Tests/soundfont_reader_reference.py` and `Tests/soundfont_reader_parity.scd` together after the live checks pass.
 
 ### Pattern Deletion
 

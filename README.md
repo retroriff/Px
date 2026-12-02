@@ -74,7 +74,7 @@ The superclass that generates the patterns from an array of events with a simpli
 
 ### FX integer pattern methods
 
-These methods add effects directly to a pattern's proxy via the Fx class. They accept the same arguments as the corresponding `Fx` methods. Effects are automatically disabled when removed from a full pattern declaration. The mix also accepts a Pattern, advancing one step per event (`delay: Pseq([1, 0], inf)`).
+These methods add effects directly to a pattern's proxy via the Fx class. They accept the same arguments as the corresponding `Fx` methods, either positionally or as an array: `reverb: [0.5, 0.8, 0.5]`. Arrays start with the mix; omitted trailing arguments use Fx defaults. This applies to every effect below except `pan` and the `fx:` selector. Effects are automatically disabled when removed from a full pattern declaration. The mix also accepts a Pattern, advancing one step per event (`delay: Pseq([1, 0], inf)`).
 
 `fx:` selects one existing mix effect on each event: `7 i: \rim dur: 0.5 fx: [\gverb, \delay, \lpf, \hpf, Nil].prand;`. `Nil` selects the dry signal. A symbol holds one effect; a plain array chooses randomly; list patterns such as `Pseq`, `Prand`, `Pwrand`, `Pshuf`, and `pshufn` control the sequence. `pshufn.trace` also works. The selected effect uses its Fx method's default mix, and the other effects in the selector run at mix 0. This changes the pattern proxy's effect mix, so effect tails from earlier events can be affected. Numeric `fx:` values pass to SynthDefs that define an `fx` control. Updating an existing pattern between these two forms clears the previous form. A symbol-prefixed `i:` stop declaration ignores subsequent pattern parameters, including symbolic `fx:`; a separate `\name.fx(\effect)` call still applies an effect.
 
@@ -83,7 +83,7 @@ These methods add effects directly to a pattern's proxy via the Fx class. They a
 | `blp`        | mix?: range 0..1                                | Band-limited low-pass filter |
 | `compressor` | mix?: range 0..1, thresh?, ratio?, gain?        | Dynamic range compressor     |
 | `crush`      | mix?: range 0..1, bits?: number, rate?: number  | Bit crusher                  |
-| `delay`      | mix?: range 0..1, delaytime?, delayfeedback? \| [mix, delaytime, delayfeedback] | Tempo-synced delay; accepts array arguments in `delay:` |
+| `delay`      | mix?: range 0..1, delaytime?, delayfeedback? \| [mix, delaytime, delayfeedback] | Tempo-synced delay |
 | `dist`       | mix?: range 0..1, drive?: number                | Guitar amp style distortion  |
 | `duck`       | mix?: range 0..1, thresh?: number, src?: Symbol | Sidechain compression        |
 | `flanger`    | mix?: range 0..1                                | Flanger effect               |
@@ -95,7 +95,7 @@ These methods add effects directly to a pattern's proxy via the Fx class. They a
 | `pan`        | pos?: range -1..1 \| \rand                      | Stereo panning               |
 | `phaser`     | mix?: range 0..1, rate?, depth?                 | Phaser effect                |
 | `reverse`    | mix?: range 0..1 \| [mix, beats]              | Reverses audio over a beat-synced cycle (default 2 beats) |
-| `reverb`     | mix?: range 0..1, room?, size?                  | Reverb effect                |
+| `reverb`     | mix?: range 0..1, room?, size? \| [mix, room, size]                  | Reverb effect                |
 | `rhpf`       | mix?: range 0..1, freq?: Hz, rq?: number (min 0.1) | Resonant high-pass filter  |
 | `rlpf`       | mix?: range 0..1, freq?: Hz, rq?: number (min 0.1) | Resonant low-pass filter   |
 | `space`      | mix?: range 0..1, fb?: number                   | Spatial reverb               |

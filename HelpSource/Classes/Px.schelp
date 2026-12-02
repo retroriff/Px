@@ -770,6 +770,8 @@ code::
 
 subsection:: Pattern Effects
 
+Number effect methods accept a mix value or an array of positional Fx arguments starting with the mix. Omitted trailing arguments use the corresponding Fx defaults. The mix can be a Pattern, including inside the array. See link::Classes/Fx#Inline Pattern Effects:: for details. code::pan::: and the code::fx::: selector retain their own array meanings.
+
 definitionlist::
 ## fx
 || Selects one of the existing Fx effects on each pattern event. code::Nil:: selects the dry signal. A Symbol holds one effect; an Array chooses randomly; a list Pattern such as code::Prand::, code::Pseq::, code::Pwrand::, or code::Pshuf:: controls the selection. Repeated reshuffling with code::pshufn:: and optional code::trace:: are supported. The chosen effect uses the default mix of its Fx method, while the other effects named in the selector use mix 0. Selection advances on rests as well. It changes the mix on the pattern's shared proxy, so effect tails from earlier events can change when the selection changes. code::\pan:: and code::\vst:: are not supported by this selector. Numeric values retain their meaning as SynthDef code::fx:: controls. Updating an existing pattern between numeric and effect-selector forms clears the previous form. A symbol-prefixed code::i::: stop declaration ignores subsequent pattern parameters, including symbolic code::fx:::; a separate code::\name.fx(\effect):: call still applies an effect.
@@ -780,10 +782,10 @@ code::
 ::
 
 ## reverb
-|| Applies reverb to the pattern.
+|| Applies reverb to the pattern. Accepts a mix value or code::[mix, room, size]::.
 code::
 1 play: "fm" dur: 1 reverb: 0.3;
-1 play: "fm" dur: 1 reverb: \rand;  // Random amount
+1 play: "fm" dur: 1 reverb: [0.5, 0.8, 0.5];
 ::
 
 ## delay
@@ -796,19 +798,19 @@ code::
 ::
 
 ## hpf
-|| Applies high-pass filter.
+|| Applies high-pass filter. Accepts a mix value or code::[mix, freq, gain]::.
 code::
 1 play: "fm" dur: 1 hpf: 0.5;
 ::
 
 ## lpf
-|| Applies low-pass filter.
+|| Applies low-pass filter. Accepts a mix value or code::[mix, freq, gain]::.
 code::
 1 play: "fm" dur: 1 lpf: 0.3;
 ::
 
 ## wah
-|| Applies wah effect.
+|| Applies wah effect. Accepts a mix value or code::[mix, rate, depth]::.
 code::
 1 play: "fm" dur: 1 wah: 0.4;
 ::

@@ -148,9 +148,13 @@
     if (durStep.isNumber)
     { ^steps * durStep };
 
-    if (durStep.isKindOf(Pseq) and: { durStep.list.every(_.isNumber) }) {
-      var list = durStep.list;
-      ^steps.collect { |index| list.wrapAt(index) }.sum;
+    if (durStep.isKindOf(Pseq)) {
+      var list = durStep.list.collect { |item|
+        if (item.isKindOf(Rest)) { item.dur } { item };
+      };
+
+      if (list.every(_.isNumber))
+      { ^steps.collect { |index| list.wrapAt(index) }.sum };
     };
 
     ^nil;

@@ -67,7 +67,7 @@ The superclass that generates the patterns from an array of events with a simpli
 | `solo`    | 1 (enable)                                        | Mutes all patterns that don't contain a solo method                                                                                                                                          |
 | `stop`    | beats: integer                                    | Stops and removes the pattern after the specified number of beats                                                                                                                            |
 | `swing`   | offset: beats \| [offset, period] \| Pattern      | Delays the event ending at each period boundary. A number or Pattern uses a one-beat period; coincident audible hits play once                                                               |
-| `sustain` | beats: number \| Pattern                          | Note length in beats, independent of `dur`. Overrides `legato` when set                                                                                                                      |
+| `sustain` | beats: number \| Pattern                          | Note length in beats, independent of `dur`. Overrides `legato` when set. SoundFont samples can end naturally before release. |
 | `unsolo`  | None                                              | Restore all patterns that have been muted by solo method                                                                                                                                     |
 | `vel`     | number 0..1 or Pattern                            | Selects SoundFont velocity layers and touch response. `amp` controls output gain. |
 | `weight`  | range 0..1                                        | Generates a list of probabilities or weights. Value range from 0 to 1. Tenths change the probability of hits and rests while hundredths defines the probabilty of switching between 2 tenths |
@@ -127,7 +127,7 @@ Use the `:seq` selector to play every sample in a folder in index order, repeati
 - `chop`: (dur: Integer | Nil, drop: Integer | \jump, seed: Integer | Nil)Slices and repeats part of the beat in short bursts. Called with no arguments, it toggles: applies the default chop if none is active, disables it otherwise. Pass `0` to always disable. With `\jump`, the whole mix jumps together to random positions of a 4-bar grid, chosen by a global jump seed. `seed` sets it; otherwise the current one is kept, and it is cleared on Cmd-. like pattern seeds.
 - `gui`: Opens a gui window with pattern sliders at the mouse position. Once open, it updates automatically.
 - `keep` (id, ...otherIds): Keeps the selected active patterns and removes every other managed pattern; accepts IDs, arrays, and the same group targets as `solo`. All targets must match before anything stops.
-- `loadSoundfonts` (folder, presets?, families?): Silently indexes local SF2 banks in SuperCollider, optionally preloads presets or whole families (`families: [\bass, \guitar]`), and keeps the previous catalog on a failed reload.
+- `loadSoundfonts` (folder, presets?, families?): Silently indexes local SF2 banks with reused metadata and native file loading on local servers, optionally preloads presets, whole families (`families: [\bass, \guitar]`), or every preset (`\all` as the second argument), shows progress in the browser, and keeps the previous catalog on a failed reload.
 - `meter`: Toggles a server output level window at the top right corner of the screen, with one `LevelIndicator` per active output channel, the channel number underneath, and a master volume knob (-6 dB to +6 dB, double-click to reset) below them.
 - `mixer`: Opens an `NdefMixer` instance, always on top, and assigns it to the `~mixer` variable.
 - `pause` (id: symbol): Pauses a specific pattern.
@@ -135,7 +135,7 @@ Use the `:seq` selector to play every sample in a folder in index order, repeati
 - `resume` (id: symbol): Resumes a paused pattern.
 - `save`: Saves a chorus.
 - `set`: Sets a parameter for all active patterns.
-- `sf` (id): Opens a SoundFont browser with 220 × 220 px lists, paired panels, copyable selectors and preset preload examples, playable ranges, and remembered controls; double-click Amp or Octave to reset.
+- `sf` (id): Opens a SoundFont browser with 220 × 220 px lists, a green highlight for the focused list, paired panels, copyable selectors and preset preload examples, immediate switching to cached presets, separate preload progress, and playable ranges. The selected sound and controls stay active when the window closes. Double-click Amp or Octave to reset.
 - `shuffle` (id: symbol, history: symbol): Generates a new random seed for a pattern, or all patterns when id is not provided. Use `history:` to restore a previous shuffle state.
 - `shuffleHistory`: Returns a Dictionary containing all stored shuffle snapshots.
 - `solo` (id, ...otherIds): Solos any number of patterns, muting all others. Accepts pattern IDs, arrays, or group targets (`\dx`, `\lx`, a drum machine number/alias). Pass `false` to unsolo.

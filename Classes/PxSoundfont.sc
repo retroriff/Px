@@ -1,18 +1,22 @@
 + Px {
   *loadSoundfonts { |path, presets, families|
-    var request = Ref(nil);
+    var request = Ref("Indexing SoundFonts…");
     soundfontRefresh = request;
 
     {
-      var catalog, discard, folder, previous, rows;
+      var catalog, discard, folder, previous, rows, selected;
       discard = {
         CmdPeriod.remove(discard);
+
+        if (soundfontRefresh === request)
+        { soundfontRefresh = nil };
 
         if (catalog.notNil and: { catalog !== soundfonts }) {
           catalog.retire;
           catalog = nil;
         };
       };
+      CmdPeriod.add(discard);
 
       {
         folder = path.standardizePath;
@@ -20,8 +24,13 @@
 
         if (soundfontRefresh === request) {
           catalog = PxSoundfontCatalog(rows);
-          CmdPeriod.add(discard);
-          catalog.prepare(catalog.prPreloadRows(presets, families));
+          selected = catalog.prPreloadRows(presets, families);
+          catalog.prepare(selected, { |count, total|
+            if (soundfontRefresh !== request)
+            { Error("SoundFont loading superseded").throw };
+
+            request.value = "Preloading: %/% presets".format(count, total);
+          });
 
           if (soundfontRefresh === request) {
             previous = soundfonts;
@@ -247,7 +256,7 @@
   }
 
   *prPlaySoundfont { |event, server|
-    var amp, channels, frequencies, lag, misses = List.new, offset, pan, strum, sustain, velocity;
+    var amp, beatSeconds, channels, frequencies, lag, misses = List.new, offset, pan, strum, sustain, velocity;
 
     if (event.isRest)
     { ^this };
@@ -259,6 +268,7 @@
 
     velocity = (velocity.clip(0, 1) * 127).round.asInteger.max(1);
     amp = event[\amp].value * (event[\sfGain] ?? 1);
+    beatSeconds = thisThread.clock.tryPerform(\beatDur) ?? 1;
     frequencies = event[\detunedFreq].value * (2 ** (event[\sfOctave] ?? 0));
     lag = event[\lag];
     offset = event[\timingOffset];
@@ -268,7 +278,7 @@
     channels = [frequencies, amp, pan, sustain, lag, offset].flop;
 
     channels.do { |channel, index|
-      var freq, gain, length, onset, position, wait;
+      var freq, gain, length, onset, position, sustainSeconds = -1, wait;
       var order = index;
       #freq, gain, position, length, wait, onset = channel;
 
@@ -277,6 +287,9 @@
 
       if (event[\strumEndsTogether])
       { length = (length - (order * strum.abs)).max(0) };
+
+      if (event[\sendGate] != false)
+      { sustainSeconds = length.max(0) * beatSeconds };
 
       if (freq.isNumber and: { freq > 0 } and: { gain != 0 }) {
         var pitch = freq.cpsmidi;
@@ -311,7 +324,8 @@
             ratio: (((tone - layer[\root]) * layer[\scale] + layer[\tune]) / 100).midiratio,
             release: this.prSoundfontSeconds(layer[\release]), right: layer[\right].bufnum,
             rightPan: (position + ((layer[\rightPan] ?? 0) / 500)).clip(-1, 1),
-            stereo: layer[\rightPan].notNil.binaryValue, strum: 0, sustain: length, sustainCB: layer[\sustainCB],
+            sendGate: false, stereo: layer[\rightPan].notNil.binaryValue, strum: 0,
+            sustain: length, sustainCB: layer[\sustainCB], sustainSeconds: sustainSeconds,
             timingOffset: onset + (order * strum.abs), type: \note
           ));
           voice.use { voice[\eventTypes][\note].value(server) };

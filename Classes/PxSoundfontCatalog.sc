@@ -1,6 +1,6 @@
 PxSoundfontCatalog {
   classvar epoch = 0, instances;
-  var addresses, buffers, catalogRows, coverage, loading, lock, readers, ready, retired = false, selectors, serverEpoch, sources, variantGroups;
+  var addresses, banks, buffers, catalogRows, coverage, loading, lock, readers, ready, retired = false, selectors, serverEpoch, sources, variantGroups;
 
   *initClass {
     instances = IdentitySet.new;
@@ -17,6 +17,7 @@ PxSoundfontCatalog {
 
   init { |rows|
     addresses = Dictionary.new;
+    banks = Dictionary.new;
     buffers = Dictionary.new;
     catalogRows = rows;
     coverage = Dictionary.new;
@@ -67,10 +68,13 @@ PxSoundfontCatalog {
     if (requestedFamilies.isString or: { requestedFamilies.isArray.not })
     { requestedFamilies = [requestedFamilies] };
 
-    rows = selected.collect { |selector| this.resolve(selector) }.flatten;
+    rows = selected.reject { |selector| selector == \all }.collect { |selector| this.resolve(selector) }.flatten;
 
     if (rows.any(_.isNil))
     { Error("SoundFont preload selection failed").throw };
+
+    if (selected.includes(\all))
+    { rows = catalogRows };
 
     requestedFamilies.do { |family|
       var available, matches;
@@ -95,7 +99,7 @@ PxSoundfontCatalog {
 
     if (coverage[address].isNil) {
       var layers = PxSoundfontReader.prUseFile(row["path"], { |file|
-        PxSoundfontReader.prLayers(file, row);
+        PxSoundfontReader.prLayers(file, row, cache: banks);
       });
       coverage[address] = PxSoundfontReader.prCoverage(layers);
     };
@@ -181,16 +185,19 @@ PxSoundfontCatalog {
     ^ready[row["address"]];
   }
 
-  prepare { |rows|
+  prepare { |rows, progress|
     var acquired = lock;
     acquired.wait;
     protect {
       if (acquired !== lock or: { retired })
       { Error("SoundFont preparation superseded").throw };
 
-      rows.do { |row|
+      progress.value(0, rows.size);
+      rows.do { |row, index|
         if (this.prepared(row).isNil)
         { this.prPrepare(row) };
+
+        progress.value(index + 1, rows.size);
       };
     } { acquired.signal };
   }
@@ -199,7 +206,7 @@ PxSoundfontCatalog {
     var acquired = lock;
     var added = Dictionary.new;
     var address = row["address"];
-    var layers, path = row["path"];
+    var layers, path = row["path"], zones;
     var server = Server.default;
 
     if (this.valid.not or: { server.serverRunning.not })
@@ -213,7 +220,8 @@ PxSoundfontCatalog {
     {
       this.prCheckServer(acquired);
       layers = PxSoundfontReader.prUseFile(path, { |file|
-        var metadata = PxSoundfontReader.prLayers(file, row, { this.prCheckServer(acquired) });
+        var metadata = PxSoundfontReader.prLayers(file, row, { this.prCheckServer(acquired) }, banks);
+        zones = PxSoundfontReader.prCoverage(metadata);
         this.prCheckServer(acquired);
         loading = added;
         metadata.collect { |fields|
@@ -251,6 +259,7 @@ PxSoundfontCatalog {
 
     loading = nil;
     buffers.putAll(added);
+    coverage[address] = zones;
     ready[address] = layers;
   }
 
@@ -262,10 +271,92 @@ PxSoundfontCatalog {
     { Error("SoundFont server changed during preparation").throw };
   }
 
+  prLoadLocalRegion { |buffer, source, byteOffset, acquired|
+    var cleanup, frames = buffer.numFrames, loaded = false, output, path, position = 0;
+    var rate = buffer.sampleRate.asInteger, reply, server = buffer.server;
+    var size = frames * 2;
+    path = PathName.tmp +/+ "px-soundfont-%-%.wav".format(thisProcess.pid, UniqueID.next);
+
+    while { File.exists(path) }
+    { path = PathName.tmp +/+ "px-soundfont-%-%.wav".format(thisProcess.pid, UniqueID.next) };
+
+    cleanup = {
+      CmdPeriod.remove(cleanup);
+      reply !? { reply.free; reply = nil };
+      output !? { output.close; output = nil };
+
+      if (File.exists(path) and: { File.delete(path).not })
+      { ("Could not delete temporary SoundFont sample:" + path).warn };
+    };
+    CmdPeriod.add(cleanup);
+
+    protect {
+      this.prCheckServer(acquired);
+      output = File(path, "wb");
+
+      if (output.isOpen.not)
+      { Error("Could not create temporary SoundFont sample:" + path).throw };
+
+      output.write("RIFF");
+      output.putInt32LE(size + 36);
+      output.write("WAVEfmt ");
+      output.putInt32LE(16);
+      output.putInt16LE(1);
+      output.putInt16LE(1);
+      output.putInt32LE(rate);
+      output.putInt32LE(rate * 2);
+      output.putInt16LE(2);
+      output.putInt16LE(16);
+      output.write("data");
+      output.putInt32LE(size);
+      source.seek(byteOffset, 0);
+
+      while { position < size } {
+        var count = (size - position).min(262144);
+        var pcm = Int8Array.newClear(count);
+        this.prCheckServer(acquired);
+        source.read(pcm);
+
+        if (pcm.size != count or: { source.pos != (byteOffset + position + count) })
+        { Error("Truncated SoundFont sample").throw };
+
+        output.write(pcm);
+        position = position + count;
+
+        if (position < size and: { thisThread.isKindOf(Routine) })
+        { 0.001.wait };
+      };
+      output.close;
+      output = nil;
+
+      if (File.fileSize(path) != (size + 44))
+      { Error("Incomplete temporary SoundFont sample").throw };
+
+      this.prCheckServer(acquired);
+      reply = OSCFunc({ |message|
+        loaded = message[2] == frames and: { message[3] == 1 } and: { message[4] == rate };
+      }, '/b_info', server.addr, argTemplate: [buffer.bufnum]);
+      buffer.allocRead(path, 0, frames, { |buf| [\b_query, buf.bufnum] });
+      server.sync;
+      this.prCheckServer(acquired);
+
+      if (loaded.not)
+      { Error("SoundFont sample loading failed").throw };
+
+      buffer.path = nil;
+    } { cleanup.value };
+  }
+
   prUpload { |buffer, file, byteOffset, acquired|
-    var allocated = false, position = 0;
+    var allocated = false, position = 0, reply;
     var server = buffer.server;
-    var reply = OSCFunc({ |msg|
+
+    if (server.isLocal) {
+      this.prLoadLocalRegion(buffer, file, byteOffset, acquired);
+      ^this;
+    };
+
+    reply = OSCFunc({ |msg|
       allocated = msg[2] == buffer.numFrames and: { msg[3] == 1 };
     }, '/b_info', server.addr, argTemplate: [buffer.bufnum]);
 
@@ -352,6 +443,7 @@ PxSoundfontCatalog {
       if (this.valid)
       { buffers.do(_.free) };
 
+      banks.clear;
       buffers.clear;
       ready.clear;
       instances.remove(this);

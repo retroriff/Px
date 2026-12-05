@@ -2,7 +2,7 @@
 SynthDef(\playSoundfont, {
   |out = 0, amp = 1, pan = 0, rightPan = 1, stereo = 0, gate = 1, left = 0, right = 0, ratio = 1,
   mode = 0, loopStart = 0, loopEnd = 1, delay = 0, attack = 0.001, hold = 0,
-  decay = 0.001, sustainCB = 0, release = 0.01|
+  decay = 0.001, sustainCB = 0, release = 0.01, sustainSeconds = -1|
 
   var attackPhase, elapsed, env, frames, heldGain, leftSignal, loopLength, loopPhase;
   var phase, releaseDb, released, releaseElapsed, releasePhase, rightSignal, signal, step;
@@ -14,7 +14,7 @@ SynthDef(\playSoundfont, {
   loopPhase = Phasor.ar(0, step, 0, loopLength);
   loopPhase = (loopPhase - loopStart.mod(loopLength)).wrap(0, loopLength) + loopStart;
   phase = Select.ar((mode > 0) * (elapsed >= loopStart), [attackPhase, loopPhase]);
-  released = gate <= 0;
+  released = (gate <= 0).max((sustainSeconds >= 0) * (Sweep.ar(0, 1) >= sustainSeconds.max(SampleDur.ir)));
   releaseElapsed = Sweep.ar(released, 1);
   releasePhase = Latch.ar(phase, released) + (releaseElapsed * step * SampleRate.ir);
   phase = Select.ar((mode |==| 3) * released, [phase, releasePhase]);

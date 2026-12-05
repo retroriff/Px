@@ -59,14 +59,31 @@
   }
 
   *prBuildSoundfontWindow { |state|
-    var browserWindow, columns, controlPanel, controls, detailsPanel, lists, panels, reset, routine, selectorFields;
+    var browserWindow, columns, controlPanel, controls, detailsPanel, focusedSelection = this.prPrimaryColor;
+    var lists, panels, reset, routine, selectorFields, statusLayout, unfocusedSelection = Color.new255(71, 85, 105);
     lists = 3.collect {
       ListView().selectionMode_(\single).fixedSize_(220 @ 220)
       .background_(this.prControlBgColor).stringColor_(Color.white)
-      .hiliteColor_(this.prPrimaryColor).selectedStringColor_(Color.black);
+      .hiliteColor_(unfocusedSelection).selectedStringColor_(Color.white)
+      .focusGainedAction_({ |view|
+        if (view.notClosed) {
+          view.palette !? { |palette|
+            view.palette_(palette.highlight_(focusedSelection).highlightText_(Color.black));
+          };
+        };
+      })
+      .focusLostAction_({ |view|
+        if (view.notClosed) {
+          view.palette !? { |palette|
+            view.palette_(palette.highlight_(unfocusedSelection).highlightText_(Color.white));
+          };
+        };
+      });
     };
     state[\lists] = lists;
     state[\rangeView] = this.prSoundfontText("Playable range: select a version").minHeight_(48);
+    state[\progressView] = this.prSoundfontText("").minHeight_(18)
+    .stringColor_(this.prWarningColor).visible_(false);
     state[\statusView] = this.prSoundfontText("").minHeight_(36);
     state[\addressView] = this.prSoundfontSelectorField;
     state[\selectorView] = this.prSoundfontSelectorField;
@@ -125,7 +142,8 @@
     .action_({ this.prSetSoundfontControl(state, \velocity, nil) });
     state[\reset] = reset;
     controlPanel = this.prSoundfontPanel(VLayout(controls, HLayout(nil, reset, nil).margins_(0)));
-    detailsPanel = this.prSoundfontPanel(VLayout(state[\statusView], selectorFields, state[\rangeView]));
+    statusLayout = VLayout(state[\progressView], state[\statusView]).margins_(0).spacing_(0);
+    detailsPanel = this.prSoundfontPanel(VLayout(statusLayout, selectorFields, state[\rangeView]));
     panels = HLayout([controlPanel, stretch: 1], [detailsPanel, stretch: 1]).margins_(0).spacing_(10);
     browserWindow = Window("SoundFont · Pattern" + state[\id], Rect(140, 160, 708, 530))
     .background_(this.prWindowBgColor).alwaysOnTop_(true)
@@ -171,6 +189,10 @@
     if (state[\request].notNil)
     { color = this.prWarningColor };
 
+    if (soundfontRefresh.notNil)
+    { state[\progressView].string_(soundfontRefresh.value) };
+
+    state[\progressView].visible_(soundfontRefresh.notNil);
     state[\statusView].string_(state[\status] ?? "").stringColor_(color);
   }
 
@@ -248,8 +270,12 @@
     if (pattern.isNil)
     { message = "Create a regular pitched Px pattern for this ID first." };
 
-    if (catalog.isNil)
-    { message = "Load a catalog with Px.loadSoundfonts(folder) first." };
+    if (catalog.isNil) {
+      message = "Load a catalog with Px.loadSoundfonts(folder) first.";
+
+      if (soundfontRefresh.notNil)
+      { message = "Waiting for loading to finish." };
+    };
 
     if (catalog.notNil and: { catalog.valid.not })
     { message = "Audio server restarted. Reload with Px.loadSoundfonts(folder)." };
@@ -474,19 +500,33 @@
     { ^this };
 
     soundfontPending.removeAt(state[\id]);
-    state[\request] = request;
+    state[\request] = nil;
     state[\showDefaults] = false;
-    state[\status] = "Preparing:" + row["name"] ++ "…";
-    this.prShowSoundfontStatus(state);
     this.prShowSoundfontControls(state);
     this.prShowSoundfontRange(state);
+
+    if (catalog.prepared(row).notNil) {
+      this.prApplySoundfontSelection(state, catalog, row);
+      state[\status] = "Ready:" + row["name"];
+      this.prShowSoundfontStatus(state);
+      ^this;
+    };
+
+    state[\request] = request;
+    state[\status] = "Preparing:" + row["name"] ++ "…";
+    this.prShowSoundfontStatus(state);
 
     {
       0.12.wait;
 
       if (state[\request] === request and: { soundfonts === catalog }) {
         {
-          catalog.prepare([row]);
+          catalog.prepare([row], {
+            if (state[\request] !== request or: { soundfonts !== catalog }
+              or: { soundfontBrowsers[state[\id]] !== state }
+              or: { this.prSoundfontTarget(state[\id]).isNil })
+            { Error("SoundFont selection superseded").throw };
+          });
           PxDebouncer.flush;
 
           if (state[\request] === request and: { soundfonts === catalog } and: { catalog.valid }

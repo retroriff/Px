@@ -63,13 +63,24 @@ PxSoundfontReader {
     ^rows.asArray;
   }
 
-  *prLayers { |source, row, check|
+  *prLayers { |source, row, check, cache|
     var path = row["path"];
     ^{
-      var layers, stamp = this.prStamp(path);
+      var layers, reader = cache !? { cache[path] }, stamp = this.prStamp(path);
       this.prCheckStamp(stamp, row["stamp"]);
-      layers = this.prRead(source, stamp[0], check).prPresetLayers(row["bank"], row["program"]);
+
+      if (source.isOpen.not)
+      { Error("cannot open bank").throw };
+
+      if (source.length != stamp[0])
+      { Error("bank changed while opening").throw };
+
+      if (reader.isNil)
+      { reader = this.prRead(source, stamp[0], check) };
+
+      layers = reader.copy.prUseSource(source, check).prPresetLayers(row["bank"], row["program"]);
       this.prCheckStamp(this.prStamp(path), stamp);
+      cache !? { cache[path] = reader.prUseSource(nil, nil) };
       layers;
     }.try { |error| Error("SoundFont %: %".format(path, error.errorString)).throw };
   }
@@ -226,6 +237,13 @@ PxSoundfontReader {
   prRequire { |condition, message|
     if (condition.not)
     { Error(message).throw };
+  }
+
+  prUseSource { |source, check|
+    afterYield = check;
+    file = source;
+    steps = 0;
+    ^this;
   }
 
   prReadBank { |source, pathSize, check|

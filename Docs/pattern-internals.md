@@ -316,6 +316,10 @@ Run the live checks in a separate SuperCollider session after recompiling the cl
 
 Stop methods remove patterns from all four storage locations. Integer IDs **do not get reused** - sequence continues with gaps (this is intentional).
 
+After a per-ID stop or release, Px keeps the track bus allocated through the tail and the
+normal mixer swap. Cleanup waits for the track group and retiring mixer synths to end.
+A new declaration of the same ID cancels its old cleanup.
+
 Stopping a specific ID also removes it from `mutedPatterns` if solo had muted it. This keeps it out of the GUI and prevents `unsolo` from restoring a stopped pattern.
 
 `Px.keep(ids)` validates every selected active ID or group before changing state, then stops all other IDs from `last`, `mutedPatterns`, and `lastFormatted` through the same cleanup as `Px.stop(id)`. This includes finite patterns still tracked for playback. The selected patterns keep their current play or pause state.

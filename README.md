@@ -32,7 +32,7 @@ Install `Quarks.install("https://github.com/retroriff/sc-px");` and recompile.
 
 **Optional:**
 
-- Load audio samples: `Px.loadSamples(<YOUR_SAMPLES_FOLDER_PATH>);` (use `Px.reloadSamples;` to refresh after editing files on disk)
+- Load `.wav`, `.aif`, and `.aiff` samples with `Px.loadSamples(<YOUR_SAMPLES_FOLDER_PATH>);` (use `Px.reloadSamples;` to refresh after editing files on disk)
 - Install [Tidal Drum Machines](https://github.com/geikha/tidal-drum-machines) to use drum machines and `Dx`
 - Install [VSTPlugin](https://github.com/Spacechild1/vstplugin) and set a presets path: `Fx.setVstPresetsPath("../VST/presets/".resolveRelative);`
 
@@ -131,7 +131,7 @@ Use the `:seq` selector to play every sample in a folder in index order, repeati
 - `meter`: Toggles a server output level window at the top right corner of the screen, with one `LevelIndicator` per active output channel, the channel number underneath, and a master volume knob (-6 dB to +6 dB, double-click to reset) below them.
 - `mixer`: Opens an `NdefMixer` instance, always on top, and assigns it to the `~mixer` variable.
 - `pause` (id: symbol): Pauses a specific pattern.
-- `release` (time: nil | number): Sets the release time. Accepts either nil or an integer value. To clear all instances use `\all`.
+- `release` (time: nil | integer, id: optional): Fades out patterns over the given seconds (default 10). For a single ID, Px disconnects the track from the mixer before freeing its bus. Use `Px.release(\all)` to release all proxies.
 - `resume` (id: symbol): Resumes a paused pattern.
 - `save`: Saves a chorus.
 - `set`: Sets a parameter for all active patterns.
@@ -139,7 +139,7 @@ Use the `:seq` selector to play every sample in a folder in index order, repeati
 - `shuffle` (id: symbol, history: symbol): Generates a new random seed for a pattern, or all patterns when id is not provided. Use `history:` to restore a previous shuffle state.
 - `shuffleHistory`: Returns a Dictionary containing all stored shuffle snapshots.
 - `solo` (id, ...otherIds): Solos any number of patterns, muting all others. Accepts pattern IDs, arrays, or group targets (`\dx`, `\lx`, a drum machine number/alias). Pass `false` to unsolo.
-- `stop`: Stops all patterns with no arguments, or removes specific patterns (including solo-muted ones) by ID, array, or separate IDs (for example, `Px.stop(2, 3, 4, 5)`).
+- `stop`: Stops all patterns with no arguments, or removes specific patterns (including solo-muted ones) by ID, array, or separate IDs (for example, `Px.stop(2, 3, 4, 5)`). Px disconnects the stopped track after the tail wait, before freeing its bus.
 - `synthDef`: Browses global synthDefs. If a synthDef name is provided, returns its arguments.
 - `tempo` (bpm: nil | number, withNdef: bool, add: number): Sets the tempo if bpm is given; returns current tempo if nil. Use `add:` for relative changes (e.g. `Px.tempo(add: 1)`).
 - `trace` (name, key: nil): Enables trace output for a pattern. Optionally filter to a specific key. Call with no arguments to stop all tracing.

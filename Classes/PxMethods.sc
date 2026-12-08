@@ -162,17 +162,8 @@
       meterIdMap = meterIdMap.select { |v| v != id };
       meterLevels.removeAt(id);
       Pdef(id).source = nil;
-      Ndef(id).free(fadeTime);
+      this.prScheduleTrackCleanup(id, fadeTime, release: true);
       this.prAutoRefreshGui;
-
-      fork({
-        fadeTime.wait;
-
-        if (ndefList[id].isNil) {
-          Ndef(id).clear;
-          Fx.remove(id);
-        };
-      }, SystemClock);
 
       ^Ndef(id);
     };
@@ -264,9 +255,7 @@
 
   *stop { |idArray ... otherIds|
     var tailWait = 2;
-    var fadeTime = 2;
     var stopAll = idArray.isNil;
-    var tailWaits = Dictionary.new;
 
     if (stopAll)
     { ^this.prStopAll };
@@ -288,8 +277,6 @@
       if (pattern.notNil and: { pattern[\hasGate] == false })
       { this.prChannelNoteOff(pattern[\chan]) };
 
-      tailWaits[id] = this.prStopTailWait(pattern, tailWait);
-
       this.prResetSoundfontBrowser(id, true);
       cycleOrigins.removeAt(id);
       last.removeAt(id);
@@ -301,23 +288,86 @@
       meterIdMap = meterIdMap.select { |v| v != id };
       meterLevels.removeAt(id);
       Pdef(id).source = nil;
+      this.prScheduleTrackCleanup(id, this.prStopTailWait(pattern, tailWait));
     };
 
     this.prAutoRefreshGui;
+  }
 
-    idArray.do { |id|
-      fork({
-        (tailWaits[id] ?? tailWait).wait;
+  *prScheduleTrackCleanup { |id, tailWait, release = false|
+    var mixer = Ndef(\px), proxy = Ndef(id);
+    var stop = (group: mixer.group, tail: true), writer = proxy.group;
 
-        if (ndefList[id].isNil) {
-          Ndef(id).clear;
+    pendingStops[id] = stop;
+
+    if (release) { proxy.release(tailWait) };
+
+    fork({
+      tailWait.wait;
+
+      if (pendingStops[id] === stop) {
+        var tracks = ndefList.copy;
+
+        stop[\tail] = false;
+        proxy.free(0);
+
+        if (mixer.group === stop[\group] or: { mixer.group.isNil }) {
+          pendingStops.keysValuesDo { |key, other|
+            if (other[\tail] and: { other[\group] === mixer.group } and: { Ndef(key).isPlaying })
+            { tracks[key] = Ndef(key) };
+          };
+
+          if (tracks.isEmpty) {
+            if (release) { mixer.removeAt(0) } { mixer.clear };
+          } {
+            mixer.put(0, { Mix.new(tracks.values) }, now: mixer.isPlaying);
+          };
+        };
+
+        if (writer.isPlaying) { writer.waitForFree };
+
+        this.prWaitForMixerReaders(mixer, stop[\group]);
+
+        if (pendingStops[id] === stop) {
+          pendingStops.removeAt(id);
+          proxy.clear;
           Fx.remove(id);
         };
+      };
+    }, SystemClock);
+  }
 
-        if (last.isEmpty and: { Ndef(\px).isPlaying }) {
-          Ndef(\px).clear;
-        };
-      }, SystemClock);
+  *prWaitForMixerReaders { |mixer, group|
+    var readers, reply, server = mixer.server;
+
+    if (group.isPlaying.not) { ^this };
+    if (group !== mixer.group) { ^group.waitForFree };
+
+    reply = OSCFunc({ |msg|
+      var ids = Set.new;
+      var watcher = NodeWatcher.newFrom(server);
+
+      msg.do { |value, index|
+        if (value == -1) { ids.add(msg[index - 1]) };
+      };
+
+      mixer.objects.do { |slot| ids.remove(slot.nodeID) };
+      readers = ids.collect { |id|
+        watcher.nodes[id] ?? { Node.basicNew(server, id).register(true) }
+      };
+    }, '/g_queryTree.reply', server.addr, argTemplate: [0, group.nodeID]).oneShot;
+
+    protect {
+      while { readers.isNil and: { group.isPlaying } } {
+        server.sendMsg('/g_queryTree', group.nodeID, 0);
+        0.1.wait;
+      };
+    } {
+      reply.free;
+    };
+
+    readers.do { |reader|
+      if (reader.isPlaying) { reader.waitForFree };
     };
   }
 

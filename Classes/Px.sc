@@ -33,6 +33,7 @@ Px {
   classvar <>patternState;
   classvar <patternViews;
   classvar <>pausedPatterns;
+  classvar pendingStops;
   classvar <>quant;
   classvar <samplesDict;
   classvar <samplesPath;
@@ -68,6 +69,7 @@ Px {
     mutedPatterns = Dictionary.new;
     ndefList = Dictionary.new;
     pausedPatterns = IdentitySet.new;
+    pendingStops = IdentityDictionary.new;
     quant = 4;
     seeds = Dictionary.new;
     shuffleHistory = Dictionary.new;
@@ -83,7 +85,10 @@ Px {
 
     this.prStartMeterListener;
 
-    CmdPeriod.add { this.clear };
+    CmdPeriod.add {
+      pendingStops.clear;
+      this.clear;
+    };
 
     ServerBoot.add {
       this.prStartMeterListener;
@@ -135,6 +140,7 @@ Px {
     pattern = this.prCreateOctaves(pattern);
     pattern = this.prCreateMidi(pattern);
 
+    pendingStops.removeAt(pattern[\id]);
     isNewNdef = ndefList[pattern[\id]].isNil;
     pdef = this.prCreatePdef(pattern);
     playList = this.prCreatePlayList(pattern[\id], pdef);

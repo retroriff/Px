@@ -21,7 +21,7 @@
   *loadSamples { |pxPath|
     var addFileToDictionary = { |folderName, files|
       var audioFiles = files.select { |file|
-        file.extension.toLower == "wav" or: { file.extension.toLower == "aiff" }
+        ["wav", "aif", "aiff"].includesEqual(file.extension.toLower)
       };
 
       samplesDict[folderName] = audioFiles.collect { |file|

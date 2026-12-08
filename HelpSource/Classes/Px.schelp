@@ -157,6 +157,8 @@ Px.play(4);
 method:: stop
 Stops patterns by ID, including patterns muted by link::#solo::. Stopped patterns are removed and code::Px.unsolo:: does not restore them. Pass nil to stop all patterns without removing them (state preserved so code::Px.play:: can restart them). Finite patterns — those declared with code::repeat:: or code::stop:: — can also be stopped this way while they are still playing, even though they are no longer part of the active set.
 
+Stopping by ID preserves the existing audio tail. Px disconnects the track from the mixer before returning its bus to the server's allocator.
+
 argument:: idArray
 Pattern ID or array of IDs to stop.
 
@@ -174,6 +176,8 @@ Px.stop;           // Stop all patterns (restartable via Px.play)
 
 method:: release
 Releases patterns with a fade-out effect.
+
+When releasing one pattern by ID, Px disconnects it from the mixer before returning its bus to the server's allocator.
 
 argument:: time
 Fade-out duration in seconds. Default: 10.
@@ -351,7 +355,7 @@ Px.sf(1);
 ::
 
 method:: loadSamples
-Loads audio samples from a directory structure into the sample dictionary.
+Loads code::.wav::, code::.aif::, and code::.aiff:: files from a directory structure into the sample dictionary.
 
 argument:: pxPath
 Path to the samples directory.

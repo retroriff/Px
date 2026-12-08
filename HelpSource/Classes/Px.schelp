@@ -82,7 +82,8 @@ mid-way, and no two tracks are forced onto a shared grid.
 Every sequence in the pattern proposes a cycle of code::steps * dur:: beats: 16 steps for
 code::beat:: and code::fill::, the array size for code::beatSet::, code::n:: for
 code::euclid: [k, n]::, or the length of any code::Pseq:: passed to a parameter. Only a Pseq
-counts as a sequence — a plain array is a chord. code::rest: n:: adds code::n:: beats.
+counts as a sequence — a plain array is a chord. A numeric code::rest:: adds its duration in
+beats. A pattern-valued code::rest:: uses the code::Px.quant:: grid for edits (4 beats by default).
 
 The longest of those that fits within code::Px.maxQuant:: (16) is the pattern's cycle, and it is
 used only when it is also longer than code::Px.quant:: (4). Outside that range, or when
@@ -755,11 +756,12 @@ Px.stop(6);  // Stops a repeating pattern before it completes
 ::
 
 ## rest
-|| Inserts silence for the given number of beats after each complete cycle of the pattern. A cycle is the 16-step beat array, the length of the array passed to code::beat::, or a single event for patterns without a step sequence (such as code::loop::). The pattern restarts from its first step after every rest.
+|| Inserts silence after each complete cycle of the pattern. Accepts a number of beats or a Pattern yielding one number of beats per cycle. Rest durations must be finite and non-negative. A cycle is the 16-step beat array, the length of the array passed to code::beat::, or a single event for patterns without a step sequence (such as code::loop::). The rhythm restarts after each gap. Sample selectors such as code::folder:seq:: continue across the gaps when playing without array-form code::chop::. A finite rest Pattern supplies one cycle per value, and code::repeat:: can set a lower cycle limit.
 code::
 707 i: \hh dur: 0.25 beat: 0.7 rest: 4;            // 16 steps (4 beats), then 4 beats of silence
 707 i: \cp dur: 0.5 beat: [1, 0, 1, 0] rest: 2;    // 4 steps (2 beats), then 2 beats of silence
 1 loop: "breaks" dur: 8 rest: 4;                   // Loop plays once, then 4 beats of silence
+1 play: "breaks:seq" dur: 8 rest: [4, 8].pseq;
 ::
 
 ## seed

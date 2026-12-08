@@ -543,18 +543,17 @@ Px {
   }
 
   *prCreateRepeat { |pattern, pbindef|
-    var repeats = pattern[\repeat];
-    var cycleBeats;
+    var cycleBeats, repeats = pattern[\repeat], restBeats = pattern[\rest] ?? 0;
 
-    if (repeats.isNil)
+    if (repeats.isNil or: { restBeats.isNumber.not })
     { ^pbindef };
 
-    cycleBeats = this.prRepeatBeats(pattern);
+    cycleBeats = this.prRestCycleBeats(pattern);
 
     if (cycleBeats.isNil)
     { ^pbindef };
 
-    ^Pfindur(cycleBeats * repeats, pbindef);
+    ^Pfindur((cycleBeats + restBeats) * repeats, pbindef);
   }
 
   *prPatternQuant { |pattern|
@@ -600,9 +599,7 @@ Px {
     if (bindPattern[\sfVelocity].notNil and: { this.prMayPlaySoundfont(pattern).not })
     { this.prRestoreSynthVelocity(bindPattern) };
 
-    pbindef = Pbind(*bindPattern.asPairs);
-    pbindef = this.prCreateChop(pattern, pbindef);
-    pbindef = this.prCreateRest(pattern, pbindef);
+    pbindef = this.prCreatePlaybackPattern(pattern, bindPattern);
 
     if (pattern[\midiControl] != 1)
     { pbindef = this.prCreateFade(pbindef, pattern[\fade]) };

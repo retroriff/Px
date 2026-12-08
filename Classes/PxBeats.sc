@@ -165,7 +165,7 @@
     var restBeats = pattern[\rest] ?? 0;
     var cycles, fitting;
 
-    if (durStep.isNil)
+    if (durStep.isNil or: { restBeats.isNumber.not })
     { ^nil };
 
     if (pattern[\euclid].notNil) {
@@ -191,10 +191,8 @@
     ^cycles.maxItem;
   }
 
-  *prRepeatBeats { |pattern|
+  *prRestCycleBeats { |pattern|
     var durStep = pattern[\durStep];
-    var restBeats = pattern[\rest] ?? 0;
-    var beats;
 
     if (durStep.isNil)
     { ^nil };
@@ -203,34 +201,60 @@
       if (durStep.isNumber.not)
       { ^nil };
 
-      ^(pattern[\euclid][1] * durStep) + restBeats;
+      ^pattern[\euclid][1] * durStep;
     };
 
-    beats = this.prStepsToBeats(this.prRestCycleLength(pattern), durStep);
-
-    if (beats.isNil)
-    { ^nil };
-
-    ^beats + restBeats;
+    ^this.prStepsToBeats(this.prRestCycleLength(pattern), durStep);
   }
 
-  *prCreateRest { |pattern, pbindef|
-    var restBeats = pattern[\rest];
-    var cycleBeats, cycle;
+  *prCreatePlaybackPattern { |pattern, bindPattern|
+    var buffers = bindPattern[\buf], chopped = pattern[\chop].isArray, cycleBeats, cycleLength,
+      repeats = pattern[\repeat] ?? inf, rest = pattern[\rest], shareBuffers, source;
 
-    if (restBeats.isNil)
-    { ^pbindef };
+    if (rest.isNil)
+    { ^this.prCreateChop(pattern, Pbind(*bindPattern.asPairs)) };
 
-    cycleBeats = this.prRepeatBeats(pattern);
+    cycleBeats = this.prRestCycleBeats(pattern);
+    cycleLength = this.prRestCycleLength(pattern);
+    shareBuffers = chopped.not and: { buffers.isKindOf(Pattern) };
 
-    if (pattern[\chop].isArray and: { cycleBeats.notNil })
-    { cycle = Pfindur(cycleBeats - restBeats, pbindef) }
-    { cycle = Pfin(this.prRestCycleLength(pattern), pbindef) };
+    if (shareBuffers.not)
+    { source = this.prCreateChop(pattern, Pbind(*bindPattern.asPairs)) };
 
-    ^Pseq([
-      cycle,
-      Pbind(\dur, Pseq([Rest(restBeats)]))
-    ], pattern[\repeat] ?? inf);
+    ^Prout({ |event|
+      var buffersEnded = false, count = 0, cycle, cycleSource = source, restBeats,
+        restStream = rest.asStream;
+
+      if (shareBuffers) {
+        var bind = bindPattern.copy, bufferStream = buffers.asStream;
+        bind[\buf] = Pfunc { |input|
+          var buffer = bufferStream.next(input);
+          buffersEnded = buffer.isNil;
+          buffer;
+        };
+        cycleSource = Pbind(*bind.asPairs);
+      };
+
+      if (chopped and: { cycleBeats.notNil })
+      { cycle = Pfindur(cycleBeats, cycleSource) }
+      { cycle = Pfin(cycleLength, cycleSource) };
+
+      while { buffersEnded.not and: { count < repeats and: { (restBeats = restStream.next(event)).notNil } } } {
+        if (restBeats.isNumber and: { restBeats >= 0 and: { restBeats < inf } }) {
+          event = cycle.embedInStream(event);
+
+          if (buffersEnded.not)
+          { event = event.copy.put(\dur, Rest(restBeats)).yield };
+
+          count = count + 1;
+        } {
+          "Px rest requires finite, non-negative beat durations".warn;
+          count = repeats;
+        };
+      };
+
+      event;
+    });
   }
 
   *prCreateFillFromBeat { |amp, pattern|

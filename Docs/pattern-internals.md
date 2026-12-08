@@ -33,8 +33,8 @@ Patterns are SuperCollider Event dictionaries stored in `Px.last[id]`. Each patt
 - `pattern[\rhythmBeats]` - Generated beat array (stored after creation, removed before Pdef creation)
 - `pattern[\totalBeats]` - Combined beat used by fill patterns (removed before Pdef creation)
 - `pattern[\fill]` - Invert previous pattern's beat
-- `pattern[\repeat]` - Number of cycles to play before stopping. Source sequences built from arrays (`\amp`, `\instrument`, beat steps) are wrapped in a finite `Pseq`, and `prCreateRepeat` additionally caps the whole Pbind with `Pfindur(prRepeatBeats * repeat)` so patterns built from user-supplied `.pseq` values also terminate (removed before Pdef creation)
-- `pattern[\rest]` - Beats of silence inserted after each complete cycle (removed before Pdef creation)
+- `pattern[\repeat]` - Number of cycles to play before stopping. Source sequences built from arrays (`\amp`, `\instrument`, beat steps) use a finite `Pseq`. Px caps playback by beat duration when the cycle can be measured. A Pattern in `rest` applies the limit by counting cycles directly (removed before Pdef creation).
+- `pattern[\rest]` - Number of beats of silence after each cycle, or a Pattern that supplies one duration per cycle (removed before Pbind creation). Px starts the rhythm again on every cycle. When playing without array-form `chop`, the buffer selector uses one stream across all cycles and advances on source events. The rest stream advances once per cycle until it ends or reaches `repeat`.
 - `pattern[\weight]` - Probability 0-1 for beat randomness
 - `pattern[\durStep]` - Duration of a single step, kept before `euclid` rewrites `\dur` into `Pbjorklund2(...) * dur`; used to measure the cycle (removed before Pdef creation)
 
@@ -238,8 +238,8 @@ fits within `Px.maxQuant`** wins; if none fit, the longest overall is returned a
 typically a decorative rider such as `octave` — would otherwise drag the whole pattern over the
 ceiling and cost a shorter phrase its working cycle.
 
-Special cases: `rest: n` adds `n` beats; a `dur` built from `Pwhite`/`Prand`/`Pexprand` has no
-measurable cycle and falls back to 4.
+A numeric `rest: n` adds `n` beats. A Pattern in `rest` or a `dur` built from
+`Pwhite`/`Prand`/`Pexprand` falls back to `Px.quant` (4 by default).
 
 ```
 dur 0.25  beat: 0.7        16 × 0.25 =  4  → quant 4   (the common case, unchanged)

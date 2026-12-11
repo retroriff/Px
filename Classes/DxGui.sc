@@ -6,11 +6,11 @@
     var firstCol, secondCol, thirdCol, mainView, row;
     var width = 420, height = 350;
     var linkColor = Color.new255(31, 41, 55);
-    var documentedColor = Color.new255(15, 118, 110);
     var folders = this.prGetDrumMachinesFolders;
-    var machineNames = folders.collect { |folder| this.prGetMachineName(folder) };
-    var machineColors = folders.collect { |folder|
-      if (machinesDict[folder.asSymbol].notNil) { documentedColor } { linkColor };
+    var machineNames = folders.collect { |folder|
+      var name = this.prGetMachineName(folder);
+
+      if (machinesDict[folder.asSymbol].notNil) { name ++ "*" } { name };
     };
     var origin = Px.prMouseOrigin(width, height);
     var w;
@@ -71,8 +71,7 @@
     )
     .listView
     .background_(linkColor)
-    .stringColor_(Color.white)
-    .colors_(machineColors);
+    .stringColor_(Color.white);
 
     // Set the initial value of the drum machine list
     if (Dx.drumMachine.notNil) {

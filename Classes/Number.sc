@@ -189,6 +189,10 @@
     PxDebouncer.current = PxDebouncer(this, this.prEditablePattern(id));
   }
 
+  slider { |min, max|
+    ^PxSlider(this, min, max);
+  }
+
   stop { |value|
     this.prDebouncer.enqueue([\stop, value]);
   }

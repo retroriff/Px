@@ -275,6 +275,8 @@ Px {
   *prExtractAmpMax { |amp|
     if (amp.isNumber) { ^amp };
 
+    if (amp.isKindOf(PxSlider)) { ^amp.upperBound };
+
     if (amp.isKindOf(Pwhite)) { ^this.prExtractAmpMax(amp.hi) };
 
     if (amp.isKindOf(Pattern) and: { amp.respondsTo(\list) }) {

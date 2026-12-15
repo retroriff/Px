@@ -69,7 +69,7 @@
     var args = entry[1];
     var mix = args[0];
 
-    if (mix.isKindOf(Pattern).not) {
+    if (Fx.prIsMixPattern(mix).not) {
       Fx.prClearMixStreams(id, [fx]);
       ^args;
     };
@@ -174,7 +174,7 @@
     if (args[0].isArray)
     { args = args[0].keep(args.size) };
 
-    if (args[0].isKindOf(Pattern) and: { id.notNil })
+    if (Fx.prIsMixPattern(args[0]) and: { id.notNil })
     { debouncer.enqueue([\fxMix, Pfunc({ Fx.prAdvanceMixStreams(id); 0 })]) };
 
     args = args.reject { |v| v.isNil };

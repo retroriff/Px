@@ -596,6 +596,17 @@ section:: DSL Methods
 
 These methods are available on Integer (pattern ID) for building patterns through method chaining.
 
+subsection:: Live Sliders
+
+Use code::value.slider(min, max):: for a numeric SynthDef control. The slider starts at the given value, clipped to its bounds. Each new note reads the current value. Closing the slider keeps its last value.
+
+The window opens at the mouse position. Its title shows the pattern ID and parameter, for example code::1 · amp::. A shared slider lists each target.
+
+code::
+1 i: \square dur: 0.5 width: 0.5.slider(0.1, 0.9);
+1 i: \square dur: 0.5 width: 0.9 amp: 0.3.slider(0, 1);
+::
+
 subsection:: Core Methods
 
 definitionlist::

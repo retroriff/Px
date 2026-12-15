@@ -148,7 +148,7 @@ Use the `:seq` selector to play every sample in a folder in index order, repeati
 
 ### Pattern shortcuts
 
-Array extension methods that create pattern objects:
+Array and Number shortcuts for pattern and effect values:
 
 | Method                         | Description                                                                          |
 | ------------------------------ | ------------------------------------------------------------------------------------ |
@@ -159,6 +159,7 @@ Array extension methods that create pattern objects:
 | `[0, 1].pwhite`                | Creates a `Pwhite` (random range). Array must have exactly 2 elements `[lo, hi]`     |
 | `[1, 2, 4].pwrand([10, 2, 3])` | Creates a `Pwrand` (weighted random). Weights array is required and auto-normalized  |
 | `[0, 1, 2, 3].shuffle(71)`     | Scrambles the array with a random seed for reproducibility                           |
+| `400.slider(200, 4000)`        | Opens a labeled pattern or FX slider at the cursor with explicit bounds              |
 
 ## ✨ Fx: A Nodeproxy Effects Handler
 

@@ -361,7 +361,7 @@ Fx {
   }
 
   *prAddEffect { |fx, mix, args, postArgs, isSynced = false, forceSingle|
-    var chain, groupIds, hasFx = false, selector, single = forceSingle ?? { singleProxyTarget };
+    var chain, groupIds, hasFx = false, mixSlider, selector, single = forceSingle ?? { singleProxyTarget };
 
     if (skipFlush.not and: { isSynced.not }) {
       var pendingProxy = proxyName;
@@ -426,6 +426,7 @@ Fx {
         if (value.notNil
           and: { value.isNumber.not }
           and: { value.isFunction.not }
+          and: { value.isKindOf(PxSlider).not }
           and: { value.isString.not }
           and: { value.isKindOf(Symbol).not }) {
           ^this.prPrint(
@@ -434,6 +435,11 @@ Fx {
           );
         };
       };
+    };
+
+    if (mix.isKindOf(PxSlider)) {
+      mixSlider = mix;
+      mix = mixSlider.currentValue;
     };
 
     if (mix.notNil and: { mix != Nil } and: { mix.isNumber.not }) {
@@ -448,6 +454,7 @@ Fx {
     };
 
     chain = this.prEnsureChain;
+    chain.mixSliders.put(fx, mixSlider);
     hasFx = chain.effects[fx].notNil
       and: { Ndef(proxyName).objects[chain.effects[fx]].notNil };
 
@@ -493,9 +500,15 @@ Fx {
     chain.effects[fx] = index;
 
     if (Ndef(proxyName)[index].isNil) {
-      buildArgs = args.collect { |v| if (v.isFunction) { 0 } { v } };
+      buildArgs = args.collect { |value| if (value.isFunction) { 0 } { PxSlider.prValue(value) } };
       Ndef(proxyName)[index] = effects.at(fx).(*buildArgs);
       chain.args.add(fx -> args);
+
+      args.do { |value, position|
+        if (value.isKindOf(PxSlider)) {
+          this.prSetArgument(proxyName, fx, position, value.currentValue);
+        };
+      };
 
       if (fx == \vst) { postArgs = args[0] } {
         this.prPrint("✨ Enabled" + "\\" ++ fx + "mix:" + mix + (postArgs ?? ""));
@@ -555,6 +568,7 @@ Fx {
 
     chain.args.removeAt(fx);
     chain.mixer.removeAt(fx);
+    chain.mixSliders.removeAt(fx);
     chain.effects.removeAt(fx);
 
     if (immediate) {
@@ -594,6 +608,7 @@ Fx {
     chain.args.removeAt(\vst);
     chain.effects.removeAt(\vst);
     chain.mixer.removeAt(\vst);
+    chain.mixSliders.removeAt(\vst);
     vstController.close;
     vstController = nil;
     this.prRampWet(wetIndex, wet, 0, { |p|
@@ -777,11 +792,37 @@ Fx {
 
     args do: { |value, i|
       if (value.isFunction.not) {
-        Ndef(proxyName).set((fx ++ (i + 1)).asSymbol, value);
+        this.prSetArgument(proxyName, fx, i, PxSlider.prValue(value));
       };
 
       chain.args.add(fx -> args);
     }
+  }
+
+  *prSetArgument { |id, fx, index, value|
+    Ndef(id).set((fx ++ (index + 1)).asSymbol, value);
+  }
+
+  *prUpdateSlider { |slider|
+    this.prSliderTargetsDo(slider, { |id, fx, index|
+      if (index.isNil)
+      { this.prSetMix(id, fx, slider.currentValue) }
+      { this.prSetArgument(id, fx, index, slider.currentValue) };
+    });
+  }
+
+  *prSliderTargetsDo { |slider, action|
+    chains.keysValuesDo { |id, chain|
+      chain.mixSliders.keysValuesDo { |fx, value|
+        if (value === slider) { action.value(id, fx) };
+      };
+
+      chain.args.keysValuesDo { |fx, args|
+        args.do { |value, index|
+          if (value === slider) { action.value(id, fx, index) };
+        };
+      };
+    };
   }
 
   *prFreeModulationNdefs { |fx|
@@ -903,6 +944,10 @@ Fx {
     ^streams.notNil and: { streams[fx].notNil };
   }
 
+  *prIsMixPattern { |value|
+    ^value.isKindOf(Pattern) and: { value.isKindOf(PxSlider).not };
+  }
+
   *prRegisterMixStream { |id, fx, pattern|
     var streams = mixStreams[id];
 
@@ -961,6 +1006,7 @@ FxChain {
   var <>effects;
   var <>args;
   var <>mixer;
+  var <mixSliders;
 
   *new {
     ^super.new.init;
@@ -970,6 +1016,7 @@ FxChain {
     effects = Dictionary.new;
     args = Dictionary.new;
     mixer = Dictionary.new;
+    mixSliders = Dictionary.new;
   }
 
   isEmpty {

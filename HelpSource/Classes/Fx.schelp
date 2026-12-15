@@ -611,6 +611,17 @@ note::
 Every Number effect method accepts either a scalar mix or an array of positional arguments in the same order as its Fx method, starting with the mix. For example, code::reverb: [0.5, 0.8, 0.5]:: is equivalent to code::.reverb(0.5, 0.8, 0.5)::. Omitted trailing arguments use Fx defaults. The first array element can be a Pattern; other elements follow the corresponding Fx parameter types, including Functions for modulation, Symbols for duck sources and Strings for VST plugin names. Only the mix accepts a Pattern. This array form applies to Number methods, not direct Fx calls. code::pan::: retains its pattern panning behavior, and code::fx::: retains its effect selection behavior.
 ::
 
+subsection:: Live Sliders
+
+Use code::value.slider(min, max):: for the mix or a live numeric control such as filter cutoff. The slider starts at the given value, clipped to the bounds. Changes reach the active effect immediately. Closing the slider keeps its last value. Reuse a slider value to control more than one effect from the same window.
+
+The window opens at the mouse position. Its title shows the target and effect control, for example code::1 · lpf.freq:: or code::1 · lpf.mix::.
+
+code::
+1 lpf: [1, 400.slider(200, 4000)];
+Fx(\1).lpf(1, 400.slider(200, 4000));
+::
+
 examples::
 
 code::

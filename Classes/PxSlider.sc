@@ -25,17 +25,44 @@ PxSlider : Pattern {
 
   prOpen { |spec|
     {
-      var bounds, origin, window;
+      var bounds, font = Font.sansSerif(13), label = "Value", labelPadding = 4;
+      var margin = 12, origin, slider, sliderSize = 300@24, window;
 
-      window = EZSlider(nil, 300@24, "Value", spec, { |control|
-        currentValue = control.value;
-        Fx.prUpdateSlider(this);
-      }, currentValue).window;
+      window = Window("", Rect(0, 0, sliderSize.x + (margin * 2), sliderSize.y + (margin * 2)));
+
+      slider = EZSlider(
+        window,
+        Rect(margin, margin, sliderSize.x, sliderSize.y),
+        label,
+        spec,
+        { |control|
+          currentValue = control.value;
+          Fx.prUpdateSlider(this);
+        },
+        currentValue,
+        labelWidth: label.bounds(font).width.ceil + labelPadding
+      );
+      slider.font_(font);
+      slider.labelView.align_(\left);
+      slider.view.resize_(2);
+
+      slider.setColors(
+        stringColor: Color.white,
+        sliderBackground: Px.prControlBgColor,
+        numBackground: Px.prControlBgColor,
+        numStringColor: Color.white,
+        numNormalColor: Color.white,
+        numTypingColor: Color.cyan,
+        knobColor: Px.prPrimaryColor,
+        background: Px.prWindowBgColor
+      );
+      window.background_(Px.prWindowBgColor);
 
       bounds = window.bounds;
       origin = Px.prMouseOrigin(bounds.width, bounds.height);
       window.bounds_(bounds.moveTo(origin.x, origin.y));
       window.name_(this.prWindowTitle);
+      window.front;
       SkipJack({
         var title = this.prWindowTitle;
 

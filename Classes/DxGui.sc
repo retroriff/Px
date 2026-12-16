@@ -3,8 +3,11 @@
 + Dx {
   *gui {
     var drumMachinesList, filterField, sync101Box, visibleFolders;
-    var firstCol, secondCol, thirdCol, mainView, row;
-    var width = 420, height = 350;
+    var firstCol, secondCol, thirdCol, mainView;
+    var columnHeight = 292, firstWidth = 192, secondWidth = 70, thirdWidth = 80;
+    var gap = 12, margin = 12;
+    var width = firstWidth + secondWidth + thirdWidth + (gap * 2) + (margin * 2);
+    var height = columnHeight + (margin * 2);
     var linkColor = Color.new255(31, 41, 55);
     var folders = this.prGetDrumMachinesFolders;
     var origin = Px.prMouseOrigin(width, height);
@@ -31,34 +34,24 @@
     dxWindow = w;
 
     mainView = CompositeView(w, w.view.bounds);
-    mainView.decorator = FlowLayout(mainView.bounds);
-    mainView.decorator.gap = 0@0;
+    mainView.decorator = FlowLayout(mainView.bounds, margin@margin, gap@gap);
 
-    // Row container for the columns
-    row = CompositeView(mainView, 500@340);
-    row.decorator = FlowLayout(row.bounds);
-    row.decorator.gap = 10@10;
+    firstCol = CompositeView(mainView, firstWidth@columnHeight);
+    firstCol.decorator = FlowLayout(firstCol.bounds, 0@0, 4@4);
 
-    // Three columns inside the row
-    firstCol = CompositeView(row, 200@320);
-    firstCol.decorator = FlowLayout(firstCol.bounds);
+    secondCol = CompositeView(mainView, secondWidth@columnHeight);
+    secondCol.decorator = FlowLayout(secondCol.bounds, 0@0, 4@4);
 
-    secondCol = CompositeView(row, 90@320);
-    secondCol.decorator = FlowLayout(secondCol.bounds);
-
-    thirdCol = CompositeView(row, 100@320);
-    thirdCol.decorator = FlowLayout(thirdCol.bounds);
-    thirdCol.decorator.gap = 10@10;
+    thirdCol = CompositeView(mainView, thirdWidth@columnHeight);
+    thirdCol.decorator = FlowLayout(thirdCol.bounds, 0@0, 10@10);
 
     // Labels
-    StaticText(firstCol, 192@20).align_(\center).string_("Drum Machines").stringColor_(Color.white);
-    StaticText(secondCol, 80@20).align_(\center).string_("Amp").stringColor_(Color.white);
-    StaticText(thirdCol, 80@14).align_(\center).string_("").stringColor_(Color.white);
+    StaticText(secondCol, secondWidth@20).align_(\center).string_("Amp").stringColor_(Color.white);
 
     visibleFolders = folders;
 
     // 🔎 Instrument filter
-    filterField = TextField(firstCol, 192@20)
+    filterField = TextField(firstCol, firstWidth@20)
     .background_(linkColor)
     .stringColor_(Color.white)
     .keyUpAction_({ |field|
@@ -70,7 +63,7 @@
     // 🥁 Drum machine list
     drumMachinesList = EZListView(
       parentView: firstCol,
-      bounds: 192@276,
+      bounds: firstWidth@(columnHeight - 24),
       globalAction: { |ez|
         var folder = visibleFolders[ez.value];
 
@@ -98,7 +91,7 @@
     this.prCreateKnob(secondCol, "Reverb", Dx.activeFx[\reverb], { |v| Dx.fx(\reverb, v.value) });
 
     // 🔀 Random button
-    Button(thirdCol, 80@126)
+    Button(thirdCol, thirdWidth@126)
     .states_([["Random", Color.white, linkColor]])
     .action_({
       if (visibleFolders.notEmpty) {
@@ -117,7 +110,7 @@
     });
 
     // 🔴 Stop button
-    Button(thirdCol, 80@126)
+    Button(thirdCol, thirdWidth@126)
     .states_([
       ["Stop", Color.white, Color.red(0.8)],
       ["Play", Color.white, Color.new255(0, 193, 137)],
@@ -129,7 +122,7 @@
     });
 
     // 🔁 Update 101 patterns toggle
-    sync101Box = CheckBox(thirdCol, 80@20, "101 Sync")
+    sync101Box = CheckBox(thirdCol, thirdWidth@20, "101 Sync")
     .action_({ |box| sync101 = box.value })
     .value_(sync101);
 
@@ -140,15 +133,16 @@
 
   *prCreateKnob { |parent, label, value, action|
     var knob, knobColor;
+    var size = parent.bounds.width;
 
     if (label.notNil) {
-      StaticText(parent, 80@20)
+      StaticText(parent, size@20)
       .align_(\center)
       .string_(label)
       .stringColor_(Color.white);
     };
 
-    knob = Knob(parent, 80@80)
+    knob = Knob(parent, size@size)
     .mode_(\vert)
     .value_(value)
     .mouseUpAction_(action);

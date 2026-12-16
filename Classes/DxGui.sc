@@ -2,16 +2,11 @@
 
 + Dx {
   *gui {
-    var drumMachinesList, sync101Box;
+    var drumMachinesList, filterField, sync101Box, visibleFolders;
     var firstCol, secondCol, thirdCol, mainView, row;
     var width = 420, height = 350;
     var linkColor = Color.new255(31, 41, 55);
     var folders = this.prGetDrumMachinesFolders;
-    var machineNames = folders.collect { |folder|
-      var name = this.prGetMachineName(folder);
-
-      if (machinesDict[folder.asSymbol].notNil) { name ++ "*" } { name };
-    };
     var origin = Px.prMouseOrigin(width, height);
     var w;
 
@@ -56,17 +51,34 @@
     thirdCol.decorator.gap = 10@10;
 
     // Labels
-    StaticText(firstCol, 200@20).align_(\center).string_("Drum Machines").stringColor_(Color.white);
+    StaticText(firstCol, 192@20).align_(\center).string_("Drum Machines").stringColor_(Color.white);
     StaticText(secondCol, 80@20).align_(\center).string_("Amp").stringColor_(Color.white);
     StaticText(thirdCol, 80@14).align_(\center).string_("").stringColor_(Color.white);
+
+    visibleFolders = folders;
+
+    // 🔎 Instrument filter
+    filterField = TextField(firstCol, 192@20)
+    .background_(linkColor)
+    .stringColor_(Color.white)
+    .keyUpAction_({ |field|
+      visibleFolders = this.prFilterFolders(folders, field.string);
+      drumMachinesList.items = visibleFolders.collect { |folder| this.prGetMachineLabel(folder) };
+      drumMachinesList.value = this.prGetDrumMachinesListIndex(visibleFolders);
+    });
 
     // 🥁 Drum machine list
     drumMachinesList = EZListView(
       parentView: firstCol,
-      bounds: 200@300,
-      globalAction: { |ez| Dx.use(folders[ez.value], sync101).postln },
-      items: machineNames,
-      initVal: machineNames[0],
+      bounds: 192@276,
+      globalAction: { |ez|
+        var folder = visibleFolders[ez.value];
+
+        if (folder.notNil)
+        { Dx.use(folder, sync101).postln };
+      },
+      items: folders.collect { |folder| this.prGetMachineLabel(folder) },
+      initVal: this.prGetMachineLabel(folders[0]),
       initAction: false
     )
     .listView
@@ -89,10 +101,11 @@
     Button(thirdCol, 80@126)
     .states_([["Random", Color.white, linkColor]])
     .action_({
-      var idx;
-      this.shuffle(sync101).postln;
-      idx = this.prGetDrumMachinesListIndex(folders);
-      drumMachinesList.value = idx;
+      if (visibleFolders.notEmpty) {
+        Dx.use(this.prRandomFolder(visibleFolders), sync101);
+        drumMachinesList.value = this.prGetDrumMachinesListIndex(visibleFolders);
+        ("🎲" ++ this.current).postln;
+      };
     })
     .mouseDownAction_({ |butt|
       butt.states = [["Random", Color.black, Color.cyan]];
@@ -142,6 +155,31 @@
     knobColor = knob.color;
     knobColor[1] = Color.cyan;
     knob.color = knobColor;
+  }
+
+  *prFilterFolders { |folders, query|
+    var terms = query.split($ ).reject(_.isEmpty);
+
+    ^folders.select { |folder|
+      var instruments = this.instruments(folder);
+
+      terms.every { |term|
+        instruments.any { |name| name.asString.find(term, true).notNil };
+      };
+    };
+  }
+
+  *prGetMachineLabel { |folder|
+    var name = this.prGetMachineName(folder);
+
+    if (machinesDict[folder.asSymbol].notNil)
+    { ^(name ++ "*") };
+
+    ^name;
+  }
+
+  *prRandomFolder { |folders|
+    ^folders[Date.seed.abs % folders.size];
   }
 
   *prGetDrumMachinesFolders {

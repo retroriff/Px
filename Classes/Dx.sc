@@ -184,10 +184,7 @@ Dx : Px {
 
 
   *shuffle { |update101 = false|
-    var folders = this.prGetDrumMachinesFolders;
-    var randomIndex = Date.seed.abs % folders.size;
-
-    Dx.use(folders[randomIndex], update101);
+    Dx.use(this.prRandomFolder(this.prGetDrumMachinesFolders), update101);
     ^("🎲" ++ this.current);
   }
 
